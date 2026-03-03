@@ -1,0 +1,184 @@
+from datetime import datetime, time, timedelta
+from decimal import Decimal
+
+from django.core.exceptions import ValidationError
+from django.db import transaction
+from django.utils import timezone
+
+from inventory.models import InventoryItem
+
+from .models import Rental, RentalItem
+
+
+WORK_START = time(8, 0, 0)
+WORK_END = time(23, 0, 0)
+EVENING_ISSUE_START = time(19, 0, 0)
+BASE_PERIOD = timedelta(hours=24)
+GRACE_PERIOD = timedelta(hours=1)
+FIRST_DAY_LIMIT = BASE_PERIOD + GRACE_PERIOD
+REGULAR_EXTENSION = timedelta(hours=24)
+START_AT_TOLERANCE = timedelta(minutes=1)
+ZERO_DECIMAL = Decimal('0.00')
+
+
+def _to_local(dt):
+    if timezone.is_aware(dt):
+        return timezone.localtime(dt)
+    return dt
+
+
+def validate_working_time(dt):
+    local_dt = _to_local(dt)
+    if local_dt.time() < WORK_START or local_dt.time() >= WORK_END:
+        raise ValidationError(
+            'Операция недоступна: прокат работает с 08:00 до 23:00.'
+        )
+
+
+def validate_rental_start(start_at):
+    local_start = _to_local(start_at)
+    validate_working_time(local_start)
+    now = _to_local(timezone.now())
+    if abs(local_start - now) > START_AT_TOLERANCE:
+        raise ValidationError('Время начала аренды должно быть в пределах 1 минуты от текущего времени.')
+
+
+def calculate_charge_breakdown(start_at, end_at):
+    if end_at is None:
+        raise ValidationError('Нельзя рассчитать итог без времени завершения аренды.')
+
+    local_start = _to_local(start_at)
+    local_end = _to_local(end_at)
+
+    if local_end < local_start:
+        raise ValidationError('Время завершения аренды не может быть раньше времени начала.')
+
+    validate_working_time(local_start)
+    validate_working_time(local_end)
+
+    same_day_evening_return = (
+        local_start.time() >= EVENING_ISSUE_START
+        and local_end.date() == local_start.date()
+        and local_end.time() < WORK_END
+    )
+
+    if local_start.time() < EVENING_ISSUE_START or same_day_evening_return:
+        calculation_start = local_start
+    else:
+        next_day = local_start.date() + timedelta(days=1)
+        naive_start = datetime.combine(next_day, WORK_START)
+        if timezone.is_aware(local_start):
+            calculation_start = timezone.make_aware(naive_start, timezone.get_current_timezone())
+        else:
+            calculation_start = naive_start
+
+    if same_day_evening_return:
+        charged_days = 1
+    else:
+        elapsed = local_end - calculation_start
+        if elapsed <= FIRST_DAY_LIMIT:
+            charged_days = 1
+        else:
+            extra = elapsed - FIRST_DAY_LIMIT
+            charged_days = 1 + ((extra + REGULAR_EXTENSION - timedelta(microseconds=1)) // REGULAR_EXTENSION)
+
+    charged_days = max(1, int(charged_days))
+
+    return {
+        'calculation_start': _to_local(calculation_start).isoformat(),
+        'charged_days': charged_days,
+        'same_day_evening_return': same_day_evening_return,
+    }
+
+
+def calculate_total_price(rental, breakdown=None):
+    if rental.end_at is None:
+        raise ValidationError('Нельзя рассчитать итог без времени завершения аренды.')
+
+    if breakdown is None:
+        breakdown = calculate_charge_breakdown(rental.start_at, rental.end_at)
+
+    rental_items = rental.rentalitem_set.select_related('item')
+    day_sum = sum((ri.item.price_day for ri in rental_items), ZERO_DECIMAL)
+    return Decimal(breakdown['charged_days']) * day_sum
+
+
+def create_rental(customer, deposit_type, start_at, selected_items):
+    selected_ids = list(selected_items.values_list('id', flat=True))
+
+    with transaction.atomic():
+        locked_items = list(
+            InventoryItem.objects.select_for_update().filter(id__in=selected_ids)
+        )
+
+        if len(locked_items) != len(selected_ids):
+            raise ValidationError(
+                'Один или несколько выбранных предметов уже заняты. Обновите страницу.'
+            )
+
+        if any(item.status != 'available' for item in locked_items):
+            raise ValidationError(
+                'Один или несколько выбранных предметов уже заняты. Обновите страницу.'
+            )
+
+        rental = Rental.objects.create(customer=customer, deposit_type=deposit_type, start_at=start_at)
+        RentalItem.objects.bulk_create(
+            [RentalItem(rental=rental, item=item) for item in locked_items]
+        )
+        InventoryItem.objects.filter(id__in=selected_ids).update(status='rented')
+
+    return rental
+
+
+def mark_item_service(rental_id, item_id):
+    with transaction.atomic():
+        rental_item = (
+            RentalItem.objects.select_for_update()
+            .select_related('rental', 'item')
+            .filter(rental_id=rental_id, item_id=item_id)
+            .first()
+        )
+
+        if rental_item is None:
+            raise ValidationError('Предмет не найден в этой аренде.')
+
+        if rental_item.rental.status != 'open':
+            raise ValidationError('Нельзя отправить предмет в сервис для закрытой аренды.')
+
+        item = InventoryItem.objects.select_for_update().get(pk=rental_item.item_id)
+
+        rental_item.return_state = 'service'
+        rental_item.save(update_fields=['return_state'])
+
+        item.status = 'service'
+        item.save(update_fields=['status'])
+
+    return rental_item, item
+
+
+def close_rental(rental):
+    with transaction.atomic():
+        rental.refresh_from_db(fields=['status', 'total_price'])
+        if rental.status == 'closed' and rental.total_price is not None:
+            return rental
+
+        if rental.status == 'closed':
+            return rental
+
+        end_at = timezone.now()
+        validate_working_time(end_at)
+
+        rental.end_at = end_at
+        rental.status = 'closed'
+
+        breakdown = calculate_charge_breakdown(rental.start_at, rental.end_at)
+        total_price = calculate_total_price(rental, breakdown=breakdown)
+
+        rental.total_price = total_price
+        rental.breakdown = breakdown
+        rental.save(update_fields=['end_at', 'status', 'total_price', 'breakdown'])
+
+        available_item_ids = rental.rentalitem_set.filter(return_state='ok').values_list('item_id', flat=True)
+        InventoryItem.objects.filter(id__in=available_item_ids).update(status='available')
+
+    return rental

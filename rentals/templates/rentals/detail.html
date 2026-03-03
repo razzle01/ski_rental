@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+
+{% block title %}Аренда №{{ rental.id }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h2 mb-0">Аренда №{{ rental.id }}</h1>
+    <a href="{% url 'rental_list' %}" class="btn btn-secondary">Назад</a>
+</div>
+
+{% if messages %}
+    {% for message in messages %}
+        <div class="alert alert-danger">{{ message }}</div>
+    {% endfor %}
+{% endif %}
+
+<div class="row g-4">
+    <div class="col-lg-5">
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <h2 class="h5 mb-3">Информация об аренде</h2>
+                <p class="mb-2"><strong>Клиент:</strong> {{ rental.customer.name }}</p>
+                <p class="mb-2"><strong>Залог:</strong> {{ rental.get_deposit_type_display }}</p>
+                <p class="mb-2"><strong>Начало:</strong> {{ rental.start_at|date:"d.m.Y H:i" }}</p>
+                <p class="mb-2"><strong>Конец:</strong> {% if rental.end_at %}{{ rental.end_at|date:"d.m.Y H:i" }}{% else %}—{% endif %}</p>
+                <p class="mb-0"><strong>Статус:</strong> {% if rental.status == 'open' %}Открыта{% else %}Закрыта{% endif %}</p>
+
+                {% if rental.status == 'closed' %}
+                    <hr>
+                    <p class="mb-0"><strong>Итоговая стоимость:</strong> {% if rental.total_price is not None %}{{ rental.total_price }} ₽{% else %}—{% endif %}</p>
+                {% endif %}
+            </div>
+        </div>
+
+        {% if rental.status == 'open' %}
+            <form method="post" action="{% url 'rental_close' rental.id %}" class="mt-3">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-danger">Закрыть аренду</button>
+            </form>
+        {% endif %}
+    </div>
+
+    <div class="col-lg-7">
+        <div class="card shadow-sm mb-4">
+            <div class="card-body">
+                <h2 class="h5 mb-3">Список инвентаря</h2>
+                <div class="list-group list-group-flush">
+                    {% for rental_item in rental_items %}
+                        <div class="list-group-item px-0 d-flex justify-content-between align-items-center gap-3">
+                            <span>{{ rental_item.item.kind }} {{ rental_item.item.brand }} {{ rental_item.item.size }}</span>
+                            {% if rental.status == 'open' %}
+                                {% if rental_item.return_state == 'service' %}
+                                    <span class="text-muted">В сервисе</span>
+                                {% else %}
+                                    <form method="post" action="{% url 'rental_item_service' rental.id rental_item.item_id %}" class="mb-0">
+                                        {% csrf_token %}
+                                        <button type="submit" class="btn btn-outline-warning btn-sm">В сервис</button>
+                                    </form>
+                                {% endif %}
+                            {% endif %}
+                        </div>
+                    {% empty %}
+                        <div class="list-group-item px-0 text-muted">Инвентарь не выбран</div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+
+        {% if rental.status == 'closed' and rental.breakdown and rental.breakdown.sessions %}
+            <div class="card shadow-sm">
+                <div class="card-body">
+                    <h2 class="h5 mb-3">Детализация</h2>
+                    <ul class="list-group list-group-flush">
+                        {% for row in rental.breakdown.sessions %}
+                            <li class="list-group-item px-0">
+                                {{ row.date }}:
+                                {% if row.day %}день{% endif %}
+                                {% if row.day and row.evening %} + {% endif %}
+                                {% if row.evening %}вечер{% endif %}
+                            </li>
+                        {% endfor %}
+                        {% if rental.breakdown.next_day_penalty_day and rental.breakdown.penalty_date %}
+                            <li class="list-group-item px-0">{{ rental.breakdown.penalty_date }}: день (штраф за возврат после 23:00)</li>
+                        {% endif %}
+                    </ul>
+                </div>
+            </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

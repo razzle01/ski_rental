@@ -1,0 +1,8 @@
+from django.urls import path
+from .views import inventory_list, inventory_to_available, inventory_to_service
+
+urlpatterns = [
+    path('', inventory_list, name='inventory_list'),
+    path('<int:pk>/to-service/', inventory_to_service, name='inventory_to_service'),
+    path('<int:pk>/to-available/', inventory_to_available, name='inventory_to_available'),
+]

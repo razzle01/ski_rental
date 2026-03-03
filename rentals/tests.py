@@ -1,0 +1,317 @@
+from datetime import datetime, timedelta
+from decimal import Decimal
+from unittest.mock import patch
+
+from django.test import TestCase
+from django.urls import reverse
+from django.utils import timezone
+
+from customers.models import Customer
+from inventory.models import InventoryItem
+from rentals.forms import RentalForm
+from rentals.models import Rental, RentalItem
+from rentals.services import (
+    calculate_charge_breakdown,
+    calculate_total_price,
+    close_rental,
+    mark_item_service,
+    validate_working_time,
+)
+from django.core.exceptions import ValidationError
+
+
+class RentalFormValidationTests(TestCase):
+    def _aware(self, year, month, day, hour, minute=0):
+        return timezone.make_aware(datetime(year, month, day, hour, minute), timezone.get_current_timezone())
+
+    def setUp(self):
+        self.customer = Customer.objects.create(name='Иван', phone='123')
+        self.item = InventoryItem.objects.create(
+            kind='Лыжи',
+            brand='Rossignol',
+            size='170',
+            status='available',
+            price_day=Decimal('1000.00'),
+            price_evening=Decimal('700.00'),
+        )
+
+    @patch('rentals.services.timezone.now')
+    def test_start_at_within_one_minute_is_valid(self, mocked_now):
+        mocked_now.return_value = self._aware(2026, 2, 24, 17, 30)
+
+        form = RentalForm(
+            data={
+                'customer': self.customer.pk,
+                'deposit_type': 'passport',
+                'start_at': '2026-02-24T17:30',
+                'items': [self.item.pk],
+            }
+        )
+
+        self.assertTrue(form.is_valid())
+
+    def test_deposit_type_is_required(self):
+        form = RentalForm(
+            data={
+                'customer': self.customer.pk,
+                'deposit_type': '',
+                'start_at': '2026-02-24T10:30',
+                'items': [self.item.pk],
+            }
+        )
+
+        self.assertFalse(form.is_valid())
+        self.assertIn('Выберите залог.', form.errors['deposit_type'])
+
+    @patch('rentals.services.timezone.now')
+    def test_start_at_outside_working_hours_is_invalid(self, mocked_now):
+        mocked_now.return_value = self._aware(2026, 2, 24, 22, 59)
+
+        form = RentalForm(
+            data={
+                'customer': self.customer.pk,
+                'deposit_type': 'passport',
+                'start_at': '2026-02-24T23:00',
+                'items': [self.item.pk],
+            }
+        )
+
+        self.assertFalse(form.is_valid())
+        self.assertIn(
+            'Операция недоступна: прокат работает с 08:00 до 23:00 (последняя операция — 22:59).',
+            form.errors['start_at'],
+        )
+
+    @patch('rentals.services.timezone.now')
+    def test_start_at_more_than_one_minute_from_now_is_invalid(self, mocked_now):
+        mocked_now.return_value = self._aware(2026, 2, 24, 17, 30)
+
+        form = RentalForm(
+            data={
+                'customer': self.customer.pk,
+                'deposit_type': 'passport',
+                'start_at': '2026-02-24T17:32',
+                'items': [self.item.pk],
+            }
+        )
+
+        self.assertFalse(form.is_valid())
+        self.assertIn(
+            'Время начала аренды должно быть в пределах 1 минуты от текущего времени.',
+            form.errors['start_at'],
+        )
+
+
+class PricingServiceTests(TestCase):
+    def _aware(self, year, month, day, hour, minute=0):
+        return timezone.make_aware(datetime(year, month, day, hour, minute), timezone.get_current_timezone())
+
+    def setUp(self):
+        self.customer = Customer.objects.create(name='Test User', phone='123')
+        self.item1 = InventoryItem.objects.create(
+            kind='skis',
+            brand='Atomic',
+            size='170',
+            status='rented',
+            price_day=Decimal('1000.00'),
+            price_evening=Decimal('600.00'),
+        )
+        self.item2 = InventoryItem.objects.create(
+            kind='boots',
+            brand='Head',
+            size='42',
+            status='rented',
+            price_day=Decimal('500.00'),
+            price_evening=Decimal('400.00'),
+        )
+
+    def test_validate_working_time_rejects_23_00(self):
+        with self.assertRaisesMessage(
+            ValidationError,
+            'Операция недоступна: прокат работает с 08:00 до 23:00 (последняя операция — 22:59).',
+        ):
+            validate_working_time(self._aware(2026, 2, 24, 23, 0))
+
+    def test_evening_same_day_return_counts_as_one_day(self):
+        breakdown = calculate_charge_breakdown(
+            self._aware(2026, 2, 24, 19, 0),
+            self._aware(2026, 2, 24, 22, 0),
+        )
+
+        self.assertEqual(breakdown['charged_days'], 1)
+        self.assertTrue(breakdown['same_day_evening_return'])
+        self.assertTrue(breakdown['calculation_start'].startswith('2026-02-24T19:00:00'))
+
+    def test_evening_next_day_moves_calculation_start_to_08_00(self):
+        breakdown = calculate_charge_breakdown(
+            self._aware(2026, 2, 24, 19, 0),
+            self._aware(2026, 2, 25, 10, 0),
+        )
+
+        self.assertEqual(breakdown['charged_days'], 1)
+        self.assertFalse(breakdown['same_day_evening_return'])
+        self.assertTrue(breakdown['calculation_start'].startswith('2026-02-25T08:00:00'))
+
+    def test_more_than_25_hours_adds_another_day(self):
+        breakdown = calculate_charge_breakdown(
+            self._aware(2026, 2, 24, 8, 0),
+            self._aware(2026, 2, 25, 10, 1),
+        )
+
+        self.assertEqual(breakdown['charged_days'], 2)
+
+    def test_calculate_total_price_uses_only_price_day_and_days(self):
+        rental = Rental.objects.create(
+            customer=self.customer,
+            deposit_type='passport',
+            start_at=self._aware(2026, 2, 24, 8, 0),
+            end_at=self._aware(2026, 2, 25, 10, 1),
+            status='open',
+        )
+        RentalItem.objects.create(rental=rental, item=self.item1)
+        RentalItem.objects.create(rental=rental, item=self.item2)
+
+        total = calculate_total_price(rental)
+
+        self.assertEqual(total, Decimal('3000.00'))
+
+    @patch('rentals.services.timezone.now')
+    def test_close_rental_sets_total_breakdown_and_returns_items(self, mocked_now):
+        mocked_now.return_value = self._aware(2026, 2, 24, 12, 0)
+
+        rental = Rental.objects.create(
+            customer=self.customer,
+            deposit_type='passport',
+            start_at=self._aware(2026, 2, 24, 10, 0),
+            status='open',
+        )
+        RentalItem.objects.create(rental=rental, item=self.item1)
+        RentalItem.objects.create(rental=rental, item=self.item2)
+
+        close_rental(rental)
+
+        rental.refresh_from_db()
+        self.item1.refresh_from_db()
+        self.item2.refresh_from_db()
+
+        self.assertEqual(rental.status, 'closed')
+        self.assertEqual(rental.end_at, mocked_now.return_value)
+        self.assertEqual(rental.total_price, Decimal('1500.00'))
+        self.assertEqual(rental.breakdown['charged_days'], 1)
+        self.assertEqual(self.item1.status, 'available')
+        self.assertEqual(self.item2.status, 'available')
+
+    def test_close_rental_is_idempotent_when_already_closed_with_total(self):
+        initial_end = self._aware(2026, 2, 25, 16, 0)
+        rental = Rental.objects.create(
+            customer=self.customer,
+            deposit_type='passport',
+            start_at=self._aware(2026, 2, 24, 10, 0),
+            end_at=initial_end,
+            status='closed',
+            total_price=Decimal('123.45'),
+            breakdown={'charged_days': 1, 'calculation_start': initial_end.isoformat(), 'same_day_evening_return': False},
+        )
+
+        close_rental(rental)
+        rental.refresh_from_db()
+
+        self.assertEqual(rental.total_price, Decimal('123.45'))
+        self.assertEqual(rental.end_at, initial_end)
+        self.assertEqual(rental.status, 'closed')
+
+    def test_mark_item_service_sets_return_state_and_inventory_status(self):
+        rental = Rental.objects.create(
+            customer=self.customer,
+            deposit_type='passport',
+            start_at=self._aware(2026, 2, 24, 10, 0),
+            status='open',
+        )
+        rental_item = RentalItem.objects.create(rental=rental, item=self.item1)
+
+        mark_item_service(rental.id, self.item1.id)
+
+        rental_item.refresh_from_db()
+        self.item1.refresh_from_db()
+
+        self.assertEqual(rental_item.return_state, 'service')
+        self.assertEqual(self.item1.status, 'service')
+
+    @patch('rentals.services.timezone.now')
+    def test_close_rental_keeps_service_items_in_service(self, mocked_now):
+        mocked_now.return_value = self._aware(2026, 2, 24, 12, 0)
+
+        rental = Rental.objects.create(
+            customer=self.customer,
+            deposit_type='passport',
+            start_at=self._aware(2026, 2, 24, 10, 0),
+            status='open',
+        )
+        rental_item1 = RentalItem.objects.create(rental=rental, item=self.item1, return_state='service')
+        rental_item2 = RentalItem.objects.create(rental=rental, item=self.item2)
+
+        self.item1.status = 'service'
+        self.item1.save(update_fields=['status'])
+
+        close_rental(rental)
+
+        rental_item1.refresh_from_db()
+        rental_item2.refresh_from_db()
+        self.item1.refresh_from_db()
+        self.item2.refresh_from_db()
+
+        self.assertEqual(rental_item1.return_state, 'service')
+        self.assertEqual(self.item1.status, 'service')
+        self.assertEqual(self.item2.status, 'available')
+
+
+class RentalCloseViewTests(TestCase):
+    def _aware(self, year, month, day, hour, minute=0):
+        return timezone.make_aware(datetime(year, month, day, hour, minute), timezone.get_current_timezone())
+
+    def setUp(self):
+        self.customer = Customer.objects.create(name='Test User', phone='123')
+        self.item = InventoryItem.objects.create(
+            kind='skis',
+            brand='Atomic',
+            size='170',
+            status='rented',
+            price_day=Decimal('1000.00'),
+            price_evening=Decimal('500.00'),
+        )
+        self.rental = Rental.objects.create(
+            customer=self.customer,
+            deposit_type='passport',
+            start_at=self._aware(2026, 2, 24, 10, 0),
+            status='open',
+        )
+        RentalItem.objects.create(rental=self.rental, item=self.item)
+
+    @patch('rentals.services.timezone.now')
+    def test_close_view_redirects_to_detail_and_closes_rental(self, mocked_now):
+        mocked_now.return_value = self._aware(2026, 2, 24, 12, 0)
+
+        response = self.client.post(reverse('rental_close', args=[self.rental.pk]))
+
+        self.assertRedirects(response, reverse('rental_detail', args=[self.rental.pk]))
+        self.rental.refresh_from_db()
+        self.assertEqual(self.rental.status, 'closed')
+        self.assertIsNotNone(self.rental.total_price)
+
+    @patch('rentals.services.timezone.now')
+    def test_close_view_shows_error_outside_working_hours(self, mocked_now):
+        mocked_now.return_value = self._aware(2026, 2, 24, 23, 0)
+
+        response = self.client.post(reverse('rental_close', args=[self.rental.pk]), follow=True)
+
+        self.rental.refresh_from_db()
+        self.assertEqual(self.rental.status, 'open')
+        messages = list(response.context['messages'])
+        self.assertTrue(any('Операция недоступна' in str(message) for message in messages))
+
+    def test_mark_item_service_view_redirects_to_detail(self):
+        response = self.client.post(reverse('rental_item_service', args=[self.rental.pk, self.item.pk]))
+
+        self.assertRedirects(response, reverse('rental_detail', args=[self.rental.pk]))
+        rental_item = RentalItem.objects.get(rental=self.rental, item=self.item)
+        self.assertEqual(rental_item.return_state, 'service')

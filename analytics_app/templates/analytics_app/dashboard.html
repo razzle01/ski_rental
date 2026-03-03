@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+
+{% block title %}Аналитика{% endblock %}
+
+{% block content %}
+<h1 class="h2 mb-3">Аналитика</h1>
+
+<div class="row g-4 mb-4">
+    <div class="col-md-6 col-xl-3">
+        <div class="card shadow-sm h-100">
+            <div class="card-body">
+                <div class="text-muted small mb-1">Выручка (закрытые аренды)</div>
+                <div class="fs-4 fw-semibold">{{ revenue }} ₽</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6 col-xl-3">
+        <div class="card shadow-sm h-100">
+            <div class="card-body">
+                <div class="text-muted small mb-1">Количество закрытых аренд</div>
+                <div class="fs-4 fw-semibold">{{ closed_rentals_count }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6 col-xl-3">
+        <div class="card shadow-sm h-100">
+            <div class="card-body">
+                <div class="text-muted small mb-1">Средний чек</div>
+                <div class="fs-4 fw-semibold">{{ average_check }} ₽</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6 col-xl-3">
+        <div class="card shadow-sm h-100">
+            <div class="card-body">
+                <div class="text-muted small mb-1">Открытых аренд сейчас</div>
+                <div class="fs-4 fw-semibold">{{ open_rentals_count }}</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-5">
+        <div class="card shadow-sm mb-4">
+            <div class="card-body">
+                <h2 class="h5 mb-3">Инвентарь</h2>
+                <table class="table mb-0">
+                    <thead>
+                        <tr>
+                            <th>Доступно</th>
+                            <th>В аренде</th>
+                            <th>Сервис</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>{{ inventory.available }}</td>
+                            <td>{{ inventory.rented }}</td>
+                            <td>{{ inventory.service }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <h2 class="h5 mb-3">Топ-5 самых арендуемых предметов</h2>
+                <div class="table-responsive">
+                    <table class="table table-striped mb-0">
+                        <thead>
+                            <tr>
+                                <th>Предмет</th>
+                                <th>Количество аренд</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in top_items %}
+                                <tr>
+                                    <td>{{ item.kind }} {{ item.brand }} {{ item.size }}</td>
+                                    <td>{{ item.rentals_count }}</td>
+                                </tr>
+                            {% empty %}
+                                <tr>
+                                    <td colspan="2" class="text-center text-muted">Данных пока нет</td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-7">
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <h2 class="h5 mb-3">Выручка по дням (последние 14 дней)</h2>
+                <div class="table-responsive">
+                    <table class="table table-striped mb-0">
+                        <thead>
+                            <tr>
+                                <th>Дата</th>
+                                <th>Выручка</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for row in daily_revenue %}
+                                <tr>
+                                    <td>{{ row.date|date:"d.m.Y" }}</td>
+                                    <td>{{ row.revenue }} ₽</td>
+                                </tr>
+                            {% empty %}
+                                <tr>
+                                    <td colspan="2" class="text-center text-muted">Данных пока нет</td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
