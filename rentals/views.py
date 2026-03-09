@@ -12,6 +12,7 @@ from django.views.decorators.http import require_POST
 from .models import Rental, RentalItem
 from .forms import RentalForm
 from .services import close_rental, create_rental, mark_item_service
+from .selectors import get_filtered_rentals
 
 
 def _format_breakdown_datetime(value):
@@ -55,8 +56,17 @@ def rental_create(request):
 
 
 def rental_list(request):
-    rentals = Rental.objects.select_related('customer').order_by('-created_at')
-    return render(request, 'rentals/list.html', {'rentals': rentals})
+    rentals = get_filtered_rentals(request.GET)
+    filters = {
+        'q': request.GET.get('q', ''),
+        'status': request.GET.get('status', ''),
+        'deposit_type': request.GET.get('deposit_type', ''),
+        'start_from': request.GET.get('start_from', ''),
+        'start_to': request.GET.get('start_to', ''),
+        'end_from': request.GET.get('end_from', ''),
+        'end_to': request.GET.get('end_to', ''),
+    }
+    return render(request, 'rentals/list.html', {'rentals': rentals, 'filters': filters})
 
 
 def rental_detail(request, pk):
