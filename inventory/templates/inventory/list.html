@@ -13,11 +13,29 @@
     {% endfor %}
 {% endif %}
 
+<form method="get" class="card shadow-sm mb-3">
+    <div class="card-body">
+        <div class="row g-3 align-items-end">
+            <div class="col-md-6">
+                <label class="form-label">Поиск</label>
+                <input type="text" name="q" value="{{ filters.q }}" class="form-control" placeholder="Поиск по типу, бренду или размеру">
+            </div>
+            <div class="col-md-auto">
+                <button type="submit" class="btn btn-primary">Найти</button>
+                <a href="{% url 'inventory_list' %}" class="btn btn-outline-secondary">Сбросить</a>
+            </div>
+        </div>
+        {% if filters.status %}
+            <input type="hidden" name="status" value="{{ filters.status }}">
+        {% endif %}
+    </div>
+</form>
+
 <div class="mb-3">
-    <a class="btn btn-outline-secondary btn-sm" href="/inventory/">Все</a>
-    <a class="btn btn-outline-success btn-sm" href="/inventory/?status=available">Доступно</a>
-    <a class="btn btn-outline-primary btn-sm" href="/inventory/?status=rented">В аренде</a>
-    <a class="btn btn-outline-warning btn-sm" href="/inventory/?status=service">Сервис</a>
+    <a class="btn btn-outline-secondary btn-sm" href="{% url 'inventory_list' %}{% if filters.q %}?q={{ filters.q|urlencode }}{% endif %}">Все</a>
+    <a class="btn btn-outline-success btn-sm" href="{% url 'inventory_list' %}?status=available{% if filters.q %}&q={{ filters.q|urlencode }}{% endif %}">Доступно</a>
+    <a class="btn btn-outline-primary btn-sm" href="{% url 'inventory_list' %}?status=rented{% if filters.q %}&q={{ filters.q|urlencode }}{% endif %}">В аренде</a>
+    <a class="btn btn-outline-warning btn-sm" href="{% url 'inventory_list' %}?status=service{% if filters.q %}&q={{ filters.q|urlencode }}{% endif %}">Сервис</a>
 </div>
 
 <div class="card shadow-sm">
@@ -29,6 +47,7 @@
                     <th>Бренд</th>
                     <th>Размер</th>
                     <th>Статус</th>
+                    <th>Цена за сутки</th>
                     <th>Действия</th>
                 </tr>
             </thead>
@@ -41,6 +60,7 @@
                         <td>
                             {% if item.status == 'available' %}Доступно{% elif item.status == 'rented' %}В аренде{% else %}Сервис{% endif %}
                         </td>
+                        <td>{{ item.price_day }} ₽</td>
                         <td>
                             {% if item.status == 'available' %}
                                 <form method="post" action="{% url 'inventory_to_service' item.id %}">
@@ -59,7 +79,7 @@
                     </tr>
                 {% empty %}
                     <tr>
-                        <td colspan="5" class="text-center text-muted">Инвентарь не найден</td>
+                        <td colspan="6" class="text-center text-muted">Инвентарь не найден</td>
                     </tr>
                 {% endfor %}
             </tbody>

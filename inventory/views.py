@@ -3,19 +3,17 @@ from django.core.exceptions import ValidationError
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST
 
-from .models import InventoryItem
+from .selectors import get_filtered_inventory
 from .services import change_item_status
 
 
 def inventory_list(request):
-    status = request.GET.get('status')
-    
-    if status:
-        items = InventoryItem.objects.filter(status=status)
-    else:
-        items = InventoryItem.objects.all()
-
-    return render(request, 'inventory/list.html', {'items': items})
+    items = get_filtered_inventory(request.GET)
+    filters = {
+        'q': request.GET.get('q', ''),
+        'status': request.GET.get('status', ''),
+    }
+    return render(request, 'inventory/list.html', {'items': items, 'filters': filters})
 
 
 @require_POST
