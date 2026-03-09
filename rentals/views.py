@@ -1,12 +1,36 @@
+from datetime import datetime
+
 from django.contrib import messages
+from django.conf import settings
 from django.db.models import Prefetch
 from django.core.exceptions import ValidationError
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from .models import Rental, RentalItem
 from .forms import RentalForm
 from .services import close_rental, create_rental, mark_item_service
+
+
+def _format_breakdown_datetime(value):
+    if not value:
+        return value
+    if isinstance(value, datetime):
+        dt = value
+    elif isinstance(value, str):
+        try:
+            dt = datetime.fromisoformat(value)
+        except ValueError:
+            return value
+    else:
+        return value
+
+    if timezone.is_naive(dt):
+        dt = timezone.make_aware(dt, timezone.get_current_timezone())
+    dt = timezone.localtime(dt)
+    return dt.strftime('%d.%m.%Y %H:%M')
 
 
 def rental_create(request):
@@ -43,12 +67,20 @@ def rental_detail(request, pk):
         pk=pk,
     )
     rental_items = rental.rentalitem_set.all()
+    breakdown = rental.breakdown or {}
+    if breakdown:
+        breakdown = dict(breakdown)
+        breakdown['start_at'] = _format_breakdown_datetime(breakdown.get('start_at'))
+        breakdown['end_at'] = _format_breakdown_datetime(breakdown.get('end_at'))
+        breakdown['calculation_start'] = _format_breakdown_datetime(breakdown.get('calculation_start'))
     return render(
         request,
         'rentals/detail.html',
         {
             'rental': rental,
             'rental_items': rental_items,
+            'debug': settings.DEBUG,
+            'breakdown': breakdown,
         },
     )
 
@@ -67,6 +99,31 @@ def rental_close(request, pk):
 def rental_item_service(request, pk, item_id):
     try:
         mark_item_service(pk, item_id)
+    except ValidationError as exc:
+        messages.error(request, exc.message)
+
+    return redirect('rental_detail', pk=pk)
+
+
+@require_POST
+def rental_close_debug(request, pk):
+    if not settings.DEBUG:
+        raise Http404()
+
+    rental = get_object_or_404(Rental, pk=pk)
+    raw_end_at = request.POST.get('end_at', '')
+
+    try:
+        end_at = datetime.fromisoformat(raw_end_at)
+    except ValueError:
+        messages.error(request, 'Некорректный формат времени.')
+        return redirect('rental_detail', pk=pk)
+
+    if timezone.is_naive(end_at):
+        end_at = timezone.make_aware(end_at, timezone.get_current_timezone())
+
+    try:
+        close_rental(rental, end_at_override=end_at)
     except ValidationError as exc:
         messages.error(request, exc.message)
 

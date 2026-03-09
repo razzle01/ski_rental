@@ -1,10 +1,11 @@
 from django.urls import path
-from .views import rental_close, rental_create, rental_detail, rental_item_service, rental_list
+from .views import rental_close, rental_close_debug, rental_create, rental_detail, rental_item_service, rental_list
 
 urlpatterns = [
     path('', rental_list, name='rental_list'),
     path('new/', rental_create, name='rental_create'),
     path('<int:pk>/', rental_detail, name='rental_detail'),
     path('<int:pk>/close/', rental_close, name='rental_close'),
+    path('<int:pk>/close-debug/', rental_close_debug, name='rental_close_debug'),
     path('<int:pk>/items/<int:item_id>/service/', rental_item_service, name='rental_item_service'),
 ]

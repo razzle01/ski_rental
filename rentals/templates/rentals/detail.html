@@ -21,8 +21,6 @@
                 <h2 class="h5 mb-3">Информация об аренде</h2>
                 <p class="mb-2"><strong>Клиент:</strong> {{ rental.customer.name }}</p>
                 <p class="mb-2"><strong>Залог:</strong> {{ rental.get_deposit_type_display }}</p>
-                <p class="mb-2"><strong>Начало:</strong> {{ rental.start_at|date:"d.m.Y H:i" }}</p>
-                <p class="mb-2"><strong>Конец:</strong> {% if rental.end_at %}{{ rental.end_at|date:"d.m.Y H:i" }}{% else %}—{% endif %}</p>
                 <p class="mb-0"><strong>Статус:</strong> {% if rental.status == 'open' %}Открыта{% else %}Закрыта{% endif %}</p>
 
                 {% if rental.status == 'closed' %}
@@ -37,6 +35,21 @@
                 {% csrf_token %}
                 <button type="submit" class="btn btn-danger">Закрыть аренду</button>
             </form>
+
+            {% if debug %}
+                <div class="card shadow-sm mt-3">
+                    <div class="card-body">
+                        <h3 class="h6 mb-3">Тестовое закрытие (DEBUG)</h3>
+                        <form method="post" action="{% url 'rental_close_debug' rental.id %}">
+                            {% csrf_token %}
+                            <div class="mb-3">
+                                <input type="datetime-local" name="end_at" class="form-control" required>
+                            </div>
+                            <button type="submit" class="btn btn-outline-danger">Закрыть (тест)</button>
+                        </form>
+                    </div>
+                </div>
+            {% endif %}
         {% endif %}
     </div>
 
@@ -66,22 +79,18 @@
             </div>
         </div>
 
-        {% if rental.status == 'closed' and rental.breakdown and rental.breakdown.sessions %}
+        {% if rental.status == 'closed' and breakdown %}
             <div class="card shadow-sm">
                 <div class="card-body">
-                    <h2 class="h5 mb-3">Детализация</h2>
+                    <h2 class="h5 mb-3">Детализация расчёта</h2>
                     <ul class="list-group list-group-flush">
-                        {% for row in rental.breakdown.sessions %}
-                            <li class="list-group-item px-0">
-                                {{ row.date }}:
-                                {% if row.day %}день{% endif %}
-                                {% if row.day and row.evening %} + {% endif %}
-                                {% if row.evening %}вечер{% endif %}
-                            </li>
-                        {% endfor %}
-                        {% if rental.breakdown.next_day_penalty_day and rental.breakdown.penalty_date %}
-                            <li class="list-group-item px-0">{{ rental.breakdown.penalty_date }}: день (штраф за возврат после 23:00)</li>
-                        {% endif %}
+                        <li class="list-group-item px-0"><strong>Время выдачи:</strong> {{ breakdown.start_at|default:"—" }}</li>
+                        <li class="list-group-item px-0"><strong>Время возврата:</strong> {{ breakdown.end_at|default:"—" }}</li>
+                        <li class="list-group-item px-0"><strong>Расчётный старт:</strong> {{ breakdown.calculation_start|default:"—" }}</li>
+                        <li class="list-group-item px-0"><strong>Начислено суток:</strong> {{ breakdown.charged_days|default:"—" }}</li>
+                        <li class="list-group-item px-0"><strong>Стоимость суток:</strong> {{ breakdown.daily_price_total|default:"—" }} ₽</li>
+                        <li class="list-group-item px-0"><strong>Итоговая стоимость:</strong> {{ breakdown.total_price|default:rental.total_price }} ₽</li>
+                        <li class="list-group-item px-0"><strong>Комментарий:</strong> {{ breakdown.comment|default:"—" }}</li>
                     </ul>
                 </div>
             </div>

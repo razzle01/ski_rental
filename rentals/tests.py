@@ -2,7 +2,7 @@ from datetime import datetime, timedelta
 from decimal import Decimal
 from unittest.mock import patch
 
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -315,3 +315,37 @@ class RentalCloseViewTests(TestCase):
         self.assertRedirects(response, reverse('rental_detail', args=[self.rental.pk]))
         rental_item = RentalItem.objects.get(rental=self.rental, item=self.item)
         self.assertEqual(rental_item.return_state, 'service')
+
+    @override_settings(DEBUG=True)
+    def test_close_debug_view_closes_with_custom_end_time(self):
+        response = self.client.post(
+            reverse('rental_close_debug', args=[self.rental.pk]),
+            data={'end_at': '2026-02-24T12:30'},
+        )
+
+        self.assertRedirects(response, reverse('rental_detail', args=[self.rental.pk]))
+        self.rental.refresh_from_db()
+        self.assertEqual(self.rental.status, 'closed')
+        self.assertEqual(self.rental.end_at, self._aware(2026, 2, 24, 12, 30))
+
+    @override_settings(DEBUG=True)
+    def test_close_debug_view_shows_error_on_invalid_datetime(self):
+        response = self.client.post(
+            reverse('rental_close_debug', args=[self.rental.pk]),
+            data={'end_at': 'bad-value'},
+            follow=True,
+        )
+
+        self.rental.refresh_from_db()
+        self.assertEqual(self.rental.status, 'open')
+        messages = list(response.context['messages'])
+        self.assertTrue(any('Некорректный формат времени.' in str(message) for message in messages))
+
+    @override_settings(DEBUG=False)
+    def test_close_debug_view_returns_404_when_debug_disabled(self):
+        response = self.client.post(
+            reverse('rental_close_debug', args=[self.rental.pk]),
+            data={'end_at': '2026-02-24T12:30'},
+        )
+
+        self.assertEqual(response.status_code, 404)

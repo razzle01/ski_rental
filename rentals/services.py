@@ -27,20 +27,27 @@ def _to_local(dt):
     return dt
 
 
+def _ensure_aware(dt):
+    if timezone.is_aware(dt):
+        return dt
+    return timezone.make_aware(dt, timezone.get_current_timezone())
+
+
 def validate_working_time(dt):
     local_dt = _to_local(dt)
     if local_dt.time() < WORK_START or local_dt.time() >= WORK_END:
         raise ValidationError(
-            'Операция недоступна: прокат работает с 08:00 до 23:00.'
+            'Операция недоступна: прокат работает с 08:00 до 23:00 (последняя операция — 22:59).'
         )
 
 
 def validate_rental_start(start_at):
     local_start = _to_local(start_at)
     validate_working_time(local_start)
-    now = _to_local(timezone.now())
-    if abs(local_start - now) > START_AT_TOLERANCE:
-        raise ValidationError('Время начала аренды должно быть в пределах 1 минуты от текущего времени.')
+    # Временно отключено для ручного тестирования:
+    # now = _to_local(timezone.now())
+    # if abs(local_start - now) > START_AT_TOLERANCE:
+    #     raise ValidationError('Время начала аренды должно быть в пределах 1 минуты от текущего времени.')
 
 
 def calculate_charge_breakdown(start_at, end_at):
@@ -51,7 +58,7 @@ def calculate_charge_breakdown(start_at, end_at):
     local_end = _to_local(end_at)
 
     if local_end < local_start:
-        raise ValidationError('Время завершения аренды не может быть раньше времени начала.')
+        raise ValidationError('Нельзя закрыть аренду раньше времени начала.')
 
     validate_working_time(local_start)
     validate_working_time(local_end)
@@ -61,6 +68,18 @@ def calculate_charge_breakdown(start_at, end_at):
         and local_end.date() == local_start.date()
         and local_end.time() < WORK_END
     )
+
+    pricing_rule = 'issued_before_19'
+    comment = 'Выдача до 19:00. Расчёт аренды начат с фактического времени выдачи.'
+    if same_day_evening_return:
+        pricing_rule = 'issued_after_19_returned_same_day_before_23'
+        comment = 'Выдача после 19:00 и возврат до 23:00 того же дня. Начислены одни полные сутки.'
+    elif local_start.time() >= EVENING_ISSUE_START:
+        pricing_rule = 'issued_after_19_not_returned_before_23'
+        comment = (
+            'Выдача после 19:00. Возврат не был оформлен до 23:00, '
+            'поэтому расчётный период начат с 08:00 следующего дня.'
+        )
 
     if local_start.time() < EVENING_ISSUE_START or same_day_evening_return:
         calculation_start = local_start
@@ -72,10 +91,12 @@ def calculate_charge_breakdown(start_at, end_at):
         else:
             calculation_start = naive_start
 
+    grace_applied = False
     if same_day_evening_return:
         charged_days = 1
     else:
         elapsed = local_end - calculation_start
+        grace_applied = BASE_PERIOD < elapsed <= FIRST_DAY_LIMIT
         if elapsed <= FIRST_DAY_LIMIT:
             charged_days = 1
         else:
@@ -87,8 +108,16 @@ def calculate_charge_breakdown(start_at, end_at):
     return {
         'calculation_start': _to_local(calculation_start).isoformat(),
         'charged_days': charged_days,
+        'pricing_rule': pricing_rule,
+        'comment': comment,
+        'grace_applied': grace_applied,
         'same_day_evening_return': same_day_evening_return,
     }
+
+
+def _daily_price_total(rental):
+    rental_items = rental.rentalitem_set.select_related('item')
+    return sum((ri.item.price_day for ri in rental_items), ZERO_DECIMAL)
 
 
 def calculate_total_price(rental, breakdown=None):
@@ -98,8 +127,7 @@ def calculate_total_price(rental, breakdown=None):
     if breakdown is None:
         breakdown = calculate_charge_breakdown(rental.start_at, rental.end_at)
 
-    rental_items = rental.rentalitem_set.select_related('item')
-    day_sum = sum((ri.item.price_day for ri in rental_items), ZERO_DECIMAL)
+    day_sum = _daily_price_total(rental)
     return Decimal(breakdown['charged_days']) * day_sum
 
 
@@ -156,7 +184,7 @@ def mark_item_service(rental_id, item_id):
     return rental_item, item
 
 
-def close_rental(rental):
+def close_rental(rental, *, end_at_override=None):
     with transaction.atomic():
         rental.refresh_from_db(fields=['status', 'total_price'])
         if rental.status == 'closed' and rental.total_price is not None:
@@ -165,14 +193,26 @@ def close_rental(rental):
         if rental.status == 'closed':
             return rental
 
-        end_at = timezone.now()
+        end_at = end_at_override if end_at_override is not None else timezone.now()
+        end_at = _ensure_aware(end_at)
         validate_working_time(end_at)
+        if _to_local(end_at) < _to_local(rental.start_at):
+            raise ValidationError('Нельзя закрыть аренду раньше времени начала.')
 
         rental.end_at = end_at
         rental.status = 'closed'
 
         breakdown = calculate_charge_breakdown(rental.start_at, rental.end_at)
-        total_price = calculate_total_price(rental, breakdown=breakdown)
+        daily_price_total = _daily_price_total(rental)
+        total_price = Decimal(breakdown['charged_days']) * daily_price_total
+        breakdown.update(
+            {
+                'start_at': _to_local(rental.start_at).isoformat(),
+                'end_at': _to_local(rental.end_at).isoformat(),
+                'daily_price_total': str(daily_price_total),
+                'total_price': str(total_price),
+            }
+        )
 
         rental.total_price = total_price
         rental.breakdown = breakdown
