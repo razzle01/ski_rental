@@ -8,12 +8,46 @@
     <a class="btn btn-primary" href="{% url 'customer_create' %}">Добавить клиента</a>
 </div>
 
+<form method="get" class="card shadow-sm mb-3">
+    <div class="card-body">
+        <div class="row g-3">
+            <div class="col-md-4">
+                <label class="form-label">Поиск</label>
+                <input type="text" name="q" value="{{ filters.q }}" class="form-control" placeholder="Имя или телефон">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Страна</label>
+                <select name="country" class="form-select">
+                    <option value="">Все страны</option>
+                    {% for code, label in country_choices %}
+                        <option value="{{ code }}" {% if filters.country == code %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label">Дата создания: от</label>
+                <input type="date" name="created_from" value="{{ filters.created_from }}" class="form-control">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label">Дата создания: до</label>
+                <input type="date" name="created_to" value="{{ filters.created_to }}" class="form-control">
+            </div>
+        </div>
+
+        <div class="d-flex gap-2 mt-3">
+            <button type="submit" class="btn btn-primary">Применить</button>
+            <a href="{% url 'customers_list' %}" class="btn btn-outline-secondary">Сбросить</a>
+        </div>
+    </div>
+</form>
+
 <div class="card shadow-sm">
     <div class="table-responsive">
         <table class="table table-striped table-hover mb-0">
             <thead class="table-light">
                 <tr>
                     <th>Имя</th>
+                    <th>Страна</th>
                     <th>Телефон</th>
                     <th>Дата создания</th>
                 </tr>
@@ -22,12 +56,13 @@
                 {% for c in customers %}
                     <tr>
                         <td>{{ c.name }}</td>
-                        <td>{{ c.phone }}</td>
+                        <td>{{ c.get_country_display }}</td>
+                        <td>{{ c.full_phone }}</td>
                         <td>{{ c.created_at|date:"d.m.Y H:i" }}</td>
                     </tr>
                 {% empty %}
                     <tr>
-                        <td colspan="3" class="text-center text-muted">Клиентов пока нет</td>
+                        <td colspan="4" class="text-center text-muted">Клиентов пока нет</td>
                     </tr>
                 {% endfor %}
             </tbody>
