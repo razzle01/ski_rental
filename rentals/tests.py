@@ -25,7 +25,7 @@ class RentalFormValidationTests(TestCase):
         return timezone.make_aware(datetime(year, month, day, hour, minute), timezone.get_current_timezone())
 
     def setUp(self):
-        self.customer = Customer.objects.create(name='Иван', phone='123')
+        self.customer = Customer.objects.create(name='Иван', country='ru', phone_code='+7', phone='9991234567')
         self.item = InventoryItem.objects.create(
             kind='Лыжи',
             brand='Rossignol',
@@ -83,7 +83,7 @@ class RentalFormValidationTests(TestCase):
         )
 
     @patch('rentals.services.timezone.now')
-    def test_start_at_more_than_one_minute_from_now_is_invalid(self, mocked_now):
+    def test_start_at_more_than_one_minute_from_now_is_allowed_for_manual_testing(self, mocked_now):
         mocked_now.return_value = self._aware(2026, 2, 24, 17, 30)
 
         form = RentalForm(
@@ -95,11 +95,7 @@ class RentalFormValidationTests(TestCase):
             }
         )
 
-        self.assertFalse(form.is_valid())
-        self.assertIn(
-            'Время начала аренды должно быть в пределах 1 минуты от текущего времени.',
-            form.errors['start_at'],
-        )
+        self.assertTrue(form.is_valid())
 
 
 class PricingServiceTests(TestCase):
@@ -107,7 +103,7 @@ class PricingServiceTests(TestCase):
         return timezone.make_aware(datetime(year, month, day, hour, minute), timezone.get_current_timezone())
 
     def setUp(self):
-        self.customer = Customer.objects.create(name='Test User', phone='123')
+        self.customer = Customer.objects.create(name='Test User', country='ru', phone_code='+7', phone='9991234567')
         self.item1 = InventoryItem.objects.create(
             kind='skis',
             brand='Atomic',
@@ -270,7 +266,7 @@ class RentalCloseViewTests(TestCase):
         return timezone.make_aware(datetime(year, month, day, hour, minute), timezone.get_current_timezone())
 
     def setUp(self):
-        self.customer = Customer.objects.create(name='Test User', phone='123')
+        self.customer = Customer.objects.create(name='Test User', country='ru', phone_code='+7', phone='9991234567')
         self.item = InventoryItem.objects.create(
             kind='skis',
             brand='Atomic',
