@@ -11,15 +11,35 @@
             <div class="card-body">
                 <form method="post">
                     {% csrf_token %}
-                    {% for field in form %}
-                        <div class="mb-3">
-                            <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
-                            {{ field }}
-                            {% if field.errors %}
-                                <div class="text-danger small mt-1">{{ field.errors|join:", " }}</div>
-                            {% endif %}
+
+                    <div class="mb-3">
+                        <label class="form-label" for="{{ form.name.id_for_label }}">{{ form.name.label }}</label>
+                        {{ form.name }}
+                        {% if form.name.errors %}<div class="text-danger small mt-1">{{ form.name.errors|join:", " }}</div>{% endif %}
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label" for="{{ form.country.id_for_label }}">Страна</label>
+                        {{ form.country }}
+                        {% if form.country.errors %}<div class="text-danger small mt-1">{{ form.country.errors|join:", " }}</div>{% endif %}
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label" for="{{ form.phone.id_for_label }}">Телефон</label>
+                        <div class="input-group">
+                            <span class="input-group-text" id="phone-prefix">+7</span>
+                            {{ form.phone }}
                         </div>
-                    {% endfor %}
+                        <div class="form-text">Введите номер без кода страны.</div>
+                        {% if form.phone.errors %}<div class="text-danger small mt-1">{{ form.phone.errors|join:", " }}</div>{% endif %}
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label" for="{{ form.additional_info.id_for_label }}">Дополнительная информация</label>
+                        {{ form.additional_info }}
+                        {% if form.additional_info.errors %}<div class="text-danger small mt-1">{{ form.additional_info.errors|join:", " }}</div>{% endif %}
+                    </div>
+
                     <div class="d-flex gap-2">
                         <button type="submit" class="btn btn-success">Сохранить</button>
                         <a href="{% url 'customers_list' %}" class="btn btn-secondary">Назад</a>
@@ -29,4 +49,25 @@
         </div>
     </div>
 </div>
+
+<script>
+(function () {
+  const countrySelect = document.getElementById('{{ form.country.id_for_label }}');
+  const prefixNode = document.getElementById('phone-prefix');
+  const codeMap = {
+    ru: '+7',
+    de: '+49',
+    by: '+375',
+    kz: '+7'
+  };
+
+  function updatePrefix() {
+    const value = countrySelect.value;
+    prefixNode.textContent = codeMap[value] || '—';
+  }
+
+  countrySelect.addEventListener('change', updatePrefix);
+  updatePrefix();
+})();
+</script>
 {% endblock %}
