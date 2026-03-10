@@ -83,7 +83,7 @@
                         <td>{% if r.end_at %}{{ r.end_at|date:"d.m.Y H:i" }}{% else %}—{% endif %}</td>
                         <td>{% if r.status == 'open' %}Открыта{% else %}Закрыта{% endif %}</td>
                         <td>{% if r.total_price is not None %}{{ r.total_price }} ₽{% else %}—{% endif %}</td>
-                        <td><a class="btn btn-outline-primary btn-sm" href="{% url 'rental_detail' r.id %}">Открыть</a></td>
+                        <td><a class="btn btn-outline-primary btn-sm" href="{% url 'rental_detail' r.id %}?from=rentals">Открыть</a></td>
                     </tr>
                 {% empty %}
                     <tr>

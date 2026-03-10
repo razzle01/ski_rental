@@ -5,7 +5,13 @@
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-3">
     <h1 class="h2 mb-0">Аренда №{{ rental.id }}</h1>
-    <a href="{% url 'rental_list' %}" class="btn btn-secondary">Назад</a>
+    {% with customer_id=request.GET.customer_id %}
+        {% if request.GET.from == 'customer' and customer_id %}
+            <a href="{% url 'customer_detail' customer_id %}" class="btn btn-secondary">Назад</a>
+        {% else %}
+            <a href="{% url 'rental_list' %}" class="btn btn-secondary">Назад</a>
+        {% endif %}
+    {% endwith %}
 </div>
 
 {% if messages %}

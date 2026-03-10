@@ -64,7 +64,7 @@
                                 <td>{% if rental.status == 'open' %}Открыта{% else %}Закрыта{% endif %}</td>
                                 <td>{{ rental.get_deposit_type_display }}</td>
                                 <td>{% if rental.total_price is not None %}{{ rental.total_price }} ₽{% else %}—{% endif %}</td>
-                                <td><a href="{% url 'rental_detail' rental.id %}" class="btn btn-outline-primary btn-sm">Открыть</a></td>
+                                <td><a href="{% url 'rental_detail' rental.id %}?from=customer&customer_id={{ customer.id }}" class="btn btn-outline-primary btn-sm">Открыть</a></td>
                             </tr>
                         {% endfor %}
                     </tbody>
