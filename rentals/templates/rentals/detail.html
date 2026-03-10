@@ -20,6 +20,7 @@
             <div class="card-body">
                 <h2 class="h5 mb-3">Информация об аренде</h2>
                 <p class="mb-2"><strong>Клиент:</strong> {{ rental.customer.name }}</p>
+                <p class="mb-2"><strong>Телефон:</strong> {{ rental.customer.full_phone|default:rental.customer.phone }}</p>
                 <p class="mb-2"><strong>Залог:</strong> {{ rental.get_deposit_type_display }}</p>
                 <p class="mb-0"><strong>Статус:</strong> {% if rental.status == 'open' %}Открыта{% else %}Закрыта{% endif %}</p>
 
@@ -61,15 +62,8 @@
                     {% for rental_item in rental_items %}
                         <div class="list-group-item px-0 d-flex justify-content-between align-items-center gap-3">
                             <span>{{ rental_item.item.kind }} {{ rental_item.item.brand }} {{ rental_item.item.size }}</span>
-                            {% if rental.status == 'open' %}
-                                {% if rental_item.return_state == 'service' %}
-                                    <span class="text-muted">В сервисе</span>
-                                {% else %}
-                                    <form method="post" action="{% url 'rental_item_service' rental.id rental_item.item_id %}" class="mb-0">
-                                        {% csrf_token %}
-                                        <button type="submit" class="btn btn-outline-warning btn-sm">В сервис</button>
-                                    </form>
-                                {% endif %}
+                            {% if rental_item.return_state == 'service' %}
+                                <span class="text-muted">В сервисе</span>
                             {% endif %}
                         </div>
                     {% empty %}
