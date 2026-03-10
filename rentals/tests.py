@@ -27,8 +27,9 @@ class RentalFormValidationTests(TestCase):
     def setUp(self):
         self.customer = Customer.objects.create(name='Иван', country='ru', phone_code='+7', phone='9991234567')
         self.item = InventoryItem.objects.create(
-            kind='Лыжи',
+            kind='ski',
             brand='Rossignol',
+            model='Hero',
             size='170',
             status='available',
             price_day=Decimal('1000.00'),
@@ -105,8 +106,9 @@ class PricingServiceTests(TestCase):
     def setUp(self):
         self.customer = Customer.objects.create(name='Test User', country='ru', phone_code='+7', phone='9991234567')
         self.item1 = InventoryItem.objects.create(
-            kind='skis',
+            kind='ski',
             brand='Atomic',
+            model='Redster',
             size='170',
             status='rented',
             price_day=Decimal('1000.00'),
@@ -115,6 +117,7 @@ class PricingServiceTests(TestCase):
         self.item2 = InventoryItem.objects.create(
             kind='boots',
             brand='Head',
+            model='Edge',
             size='42',
             status='rented',
             price_day=Decimal('500.00'),
@@ -268,8 +271,9 @@ class RentalCloseViewTests(TestCase):
     def setUp(self):
         self.customer = Customer.objects.create(name='Test User', country='ru', phone_code='+7', phone='9991234567')
         self.item = InventoryItem.objects.create(
-            kind='skis',
+            kind='ski',
             brand='Atomic',
+            model='Redster',
             size='170',
             status='rented',
             price_day=Decimal('1000.00'),

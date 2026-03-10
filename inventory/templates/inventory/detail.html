@@ -15,11 +15,15 @@
             <tbody>
                 <tr>
                     <th class="w-25">Тип</th>
-                    <td>{{ item.kind }}</td>
+                    <td>{{ item.get_kind_display }}</td>
                 </tr>
                 <tr>
                     <th>Бренд</th>
                     <td>{{ item.brand|default:"—" }}</td>
+                </tr>
+                <tr>
+                    <th>Модель</th>
+                    <td>{{ item.model }}</td>
                 </tr>
                 <tr>
                     <th>Размер</th>

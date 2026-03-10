@@ -5,6 +5,7 @@
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-3">
     <h1 class="h2 mb-0">Инвентарь</h1>
+    <a href="{% url 'inventory_create' %}" class="btn btn-primary">Добавить предмет</a>
 </div>
 
 {% if messages %}
@@ -18,7 +19,7 @@
         <div class="row g-3 align-items-end">
             <div class="col-md-6">
                 <label class="form-label">Поиск</label>
-                <input type="text" name="q" value="{{ filters.q }}" class="form-control" placeholder="Поиск по типу, бренду или размеру">
+                <input type="text" name="q" value="{{ filters.q }}" class="form-control" placeholder="Поиск по типу, бренду, модели или размеру">
             </div>
             <div class="col-md-auto">
                 <button type="submit" class="btn btn-primary">Найти</button>
@@ -45,22 +46,24 @@
                 <tr>
                     <th>Тип</th>
                     <th>Бренд</th>
+                    <th>Модель</th>
                     <th>Размер</th>
-                    <th>Статус</th>
                     <th>Цена за сутки</th>
+                    <th>Статус</th>
                     <th>Действия</th>
                 </tr>
             </thead>
             <tbody>
                 {% for item in items %}
                     <tr>
-                        <td>{{ item.kind }}</td>
+                        <td>{{ item.get_kind_display }}</td>
                         <td>{{ item.brand|default:"—" }}</td>
+                        <td>{{ item.model }}</td>
                         <td>{{ item.size|default:"—" }}</td>
+                        <td>{{ item.price_day }} ₽</td>
                         <td>
                             {% if item.status == 'available' %}Доступно{% elif item.status == 'rented' %}В аренде{% else %}Сервис{% endif %}
                         </td>
-                        <td>{{ item.price_day }} ₽</td>
                         <td>
                             <a href="{% url 'inventory_detail' item.id %}" class="btn btn-outline-primary btn-sm mb-2">Открыть</a>
                             <br>
@@ -81,7 +84,7 @@
                     </tr>
                 {% empty %}
                     <tr>
-                        <td colspan="6" class="text-center text-muted">Инвентарь не найден</td>
+                        <td colspan="7" class="text-center text-muted">Инвентарь не найден</td>
                     </tr>
                 {% endfor %}
             </tbody>
