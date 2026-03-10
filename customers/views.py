@@ -1,4 +1,7 @@
-from django.shortcuts import render, redirect
+from django.shortcuts import get_object_or_404, redirect, render
+
+from rentals.models import Rental
+
 from .models import Customer
 from .forms import CustomerForm
 from .selectors import get_filtered_customers
@@ -27,3 +30,16 @@ def customer_create(request):
     else:
         form = CustomerForm()
     return render(request, 'customers/create.html', {'form': form})
+
+
+def customer_detail(request, pk):
+    customer = get_object_or_404(Customer, pk=pk)
+    rentals = Rental.objects.filter(customer=customer).order_by('-created_at')
+    return render(
+        request,
+        'customers/detail.html',
+        {
+            'customer': customer,
+            'rentals': rentals,
+        },
+    )

@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+
+{% block title %}Клиент{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h2 mb-0">Карточка клиента</h1>
+    <a href="{% url 'customers_list' %}" class="btn btn-secondary">Назад</a>
+</div>
+
+<div class="card shadow-sm mb-4">
+    <div class="card-body">
+        <h2 class="h5 mb-3">Информация о клиенте</h2>
+        <table class="table table-borderless mb-0">
+            <tbody>
+                <tr>
+                    <th class="w-25">Имя</th>
+                    <td>{{ customer.name }}</td>
+                </tr>
+                <tr>
+                    <th>Телефон</th>
+                    <td>{{ customer.full_phone|default:customer.phone }}</td>
+                </tr>
+                <tr>
+                    <th>Страна</th>
+                    <td>{{ customer.get_country_display }}</td>
+                </tr>
+                <tr>
+                    <th>Дополнительная информация</th>
+                    <td>{{ customer.additional_info|default:"—" }}</td>
+                </tr>
+                <tr>
+                    <th>Дата создания</th>
+                    <td>{{ customer.created_at|date:"d.m.Y H:i" }}</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="card shadow-sm">
+    <div class="card-body">
+        <h2 class="h5 mb-3">История аренд</h2>
+        {% if rentals %}
+            <div class="table-responsive">
+                <table class="table table-striped table-hover mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>№ аренды</th>
+                            <th>Начало аренды</th>
+                            <th>Конец аренды</th>
+                            <th>Статус</th>
+                            <th>Залог</th>
+                            <th>Итоговая стоимость</th>
+                            <th>Действия</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for rental in rentals %}
+                            <tr>
+                                <td>#{{ rental.id }}</td>
+                                <td>{{ rental.start_at|date:"d.m.Y H:i" }}</td>
+                                <td>{% if rental.end_at %}{{ rental.end_at|date:"d.m.Y H:i" }}{% else %}—{% endif %}</td>
+                                <td>{% if rental.status == 'open' %}Открыта{% else %}Закрыта{% endif %}</td>
+                                <td>{{ rental.get_deposit_type_display }}</td>
+                                <td>{% if rental.total_price is not None %}{{ rental.total_price }} ₽{% else %}—{% endif %}</td>
+                                <td><a href="{% url 'rental_detail' rental.id %}" class="btn btn-outline-primary btn-sm">Открыть</a></td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <p class="text-muted mb-0">У клиента пока нет истории аренд.</p>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

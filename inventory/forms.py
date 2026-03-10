@@ -5,7 +5,7 @@ from django import forms
 from .models import InventoryItem
 
 
-class InventoryCreateForm(forms.ModelForm):
+class InventoryBaseForm(forms.ModelForm):
     kind = forms.ChoiceField(
         label='Тип',
         choices=[('', '— выберите тип —'), *InventoryItem.TYPE_CHOICES],
@@ -47,9 +47,16 @@ class InventoryCreateForm(forms.ModelForm):
         model = InventoryItem
         fields = ['kind', 'brand', 'model', 'size', 'price_day']
 
+
+class InventoryCreateForm(InventoryBaseForm):
+
     def save(self, commit=True):
         item = super().save(commit=False)
         item.status = 'available'
         if commit:
             item.save()
         return item
+
+
+class InventoryEditForm(InventoryBaseForm):
+    pass
