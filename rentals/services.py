@@ -120,15 +120,16 @@ def _daily_price_total(rental):
     return sum((ri.item.price_day for ri in rental_items), ZERO_DECIMAL)
 
 
-def calculate_total_price(rental, breakdown=None):
+def calculate_total_price(rental, breakdown=None, *, daily_price_total=None):
     if rental.end_at is None:
         raise ValidationError('Нельзя рассчитать итог без времени завершения аренды.')
 
     if breakdown is None:
         breakdown = calculate_charge_breakdown(rental.start_at, rental.end_at)
 
-    day_sum = _daily_price_total(rental)
-    return Decimal(breakdown['charged_days']) * day_sum
+    if daily_price_total is None:
+        daily_price_total = _daily_price_total(rental)
+    return Decimal(breakdown['charged_days']) * daily_price_total
 
 
 def create_rental(customer, deposit_type, start_at, selected_items):
@@ -204,7 +205,11 @@ def close_rental(rental, *, end_at_override=None):
 
         breakdown = calculate_charge_breakdown(rental.start_at, rental.end_at)
         daily_price_total = _daily_price_total(rental)
-        total_price = Decimal(breakdown['charged_days']) * daily_price_total
+        total_price = calculate_total_price(
+            rental,
+            breakdown=breakdown,
+            daily_price_total=daily_price_total,
+        )
         breakdown.update(
             {
                 'start_at': _to_local(rental.start_at).isoformat(),

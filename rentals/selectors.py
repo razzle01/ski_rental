@@ -1,6 +1,8 @@
-import re
 from datetime import datetime
+from django.db.models import Q
 from django.utils import timezone
+
+from customers.search_utils import customer_matches_query, normalize_digits
 
 from .models import Rental
 
@@ -16,29 +18,6 @@ def _parse_datetime(value):
     if timezone.is_naive(dt):
         dt = timezone.make_aware(dt, timezone.get_current_timezone())
     return dt
-
-
-def _matches_query(rental, query, digits_query):
-    customer = rental.customer
-    name = (customer.name or '').casefold()
-    query_text = query.casefold()
-    if query_text in name:
-        return True
-
-    phone = customer.phone or ''
-    phone_code = customer.phone_code or ''
-    full_phone = f'{phone_code}{phone}'
-
-    if query_text in full_phone.casefold():
-        return True
-
-    if digits_query:
-        if digits_query in re.sub(r'\D', '', phone):
-            return True
-        if digits_query in re.sub(r'\D', '', full_phone):
-            return True
-
-    return False
 
 
 def get_filtered_rentals(params):
@@ -70,13 +49,30 @@ def get_filtered_rentals(params):
 
     query = (params.get('q') or '').strip()
     if query:
-        digits_query = re.sub(r'\D', '', query)
+        digits_query = normalize_digits(query)
+        query_filter = (
+            Q(customer__name__icontains=query)
+            | Q(customer__phone__icontains=query)
+            | Q(customer__phone_code__icontains=query)
+        )
+        if digits_query:
+            query_filter |= Q(customer__phone__contains=digits_query)
 
-        # SQLite may be case-sensitive for Cyrillic in icontains; apply robust casefold matching in Python.
-        matched_ids = [
-            rental.id for rental in queryset
-            if _matches_query(rental, query, digits_query)
-        ]
-        queryset = queryset.filter(id__in=matched_ids)
+        filtered_queryset = queryset.filter(query_filter).distinct()
+        if filtered_queryset.exists():
+            queryset = filtered_queryset
+        else:
+            # SQLite can be case-sensitive for Cyrillic; use fallback only when SQL returned nothing.
+            matched_ids = [
+                rental.id
+                for rental in queryset.only(
+                    'id',
+                    'customer__name',
+                    'customer__phone',
+                    'customer__phone_code',
+                )
+                if customer_matches_query(rental.customer, query, digits_query)
+            ]
+            queryset = queryset.filter(id__in=matched_ids)
 
     return queryset

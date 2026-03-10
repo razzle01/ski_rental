@@ -1,3 +1,5 @@
+from django.db.models import Q
+
 from .models import InventoryItem
 
 
@@ -22,8 +24,30 @@ def get_filtered_inventory(params):
 
     query = (params.get('q') or '').strip()
     if query:
-        # SQLite may behave case-sensitive for Cyrillic; enforce robust case-insensitive search.
-        matched_ids = [item.id for item in queryset if _matches_query(item, query)]
-        queryset = queryset.filter(id__in=matched_ids)
+        matching_kind_codes = [
+            code
+            for code, label in InventoryItem.TYPE_CHOICES
+            if query.casefold() in label.casefold() or query.casefold() in code.casefold()
+        ]
+        query_filter = (
+            Q(kind__icontains=query)
+            | Q(brand__icontains=query)
+            | Q(model__icontains=query)
+            | Q(size__icontains=query)
+        )
+        if matching_kind_codes:
+            query_filter |= Q(kind__in=matching_kind_codes)
+
+        filtered_queryset = queryset.filter(query_filter).distinct()
+        if filtered_queryset.exists():
+            queryset = filtered_queryset
+        else:
+            # SQLite can be case-sensitive for Cyrillic; use fallback only when SQL returned nothing.
+            matched_ids = [
+                item.id
+                for item in queryset.only('id', 'kind', 'brand', 'model', 'size')
+                if _matches_query(item, query)
+            ]
+            queryset = queryset.filter(id__in=matched_ids)
 
     return queryset

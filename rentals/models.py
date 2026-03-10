@@ -38,3 +38,8 @@ class RentalItem(models.Model):
     rental = models.ForeignKey(Rental, on_delete=models.CASCADE)
     item = models.ForeignKey(InventoryItem, on_delete=models.CASCADE)
     return_state = models.CharField(max_length=20, choices=RETURN_STATE_CHOICES, default='ok')
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=['rental', 'item'], name='unique_rental_item_pair'),
+        ]

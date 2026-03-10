@@ -1,9 +1,10 @@
-import re
 from datetime import date, datetime, time
 
+from django.db.models import Q
 from django.utils import timezone
 
 from .models import Customer
+from .search_utils import customer_matches_query, normalize_digits
 
 
 def _parse_created_datetime(value, *, is_end=False):
@@ -25,26 +26,6 @@ def _parse_created_datetime(value, *, is_end=False):
     return dt
 
 
-def _matches_query(customer, query, digits_query):
-    if query.casefold() in (customer.name or '').casefold():
-        return True
-
-    phone = customer.phone or ''
-    phone_code = customer.phone_code or ''
-    full_phone = f'{phone_code}{phone}'
-
-    if query.casefold() in full_phone.casefold():
-        return True
-
-    if digits_query:
-        if digits_query in re.sub(r'\D', '', phone):
-            return True
-        if digits_query in re.sub(r'\D', '', full_phone):
-            return True
-
-    return False
-
-
 def get_filtered_customers(params):
     queryset = Customer.objects.all().order_by('-created_at')
 
@@ -62,11 +43,25 @@ def get_filtered_customers(params):
 
     query = (params.get('q') or '').strip()
     if query:
-        digits_query = re.sub(r'\D', '', query)
-        matched_ids = [
-            customer.id for customer in queryset
-            if _matches_query(customer, query, digits_query)
-        ]
-        queryset = queryset.filter(id__in=matched_ids)
+        digits_query = normalize_digits(query)
+        query_filter = (
+            Q(name__icontains=query)
+            | Q(phone__icontains=query)
+            | Q(phone_code__icontains=query)
+        )
+        if digits_query:
+            query_filter |= Q(phone__contains=digits_query)
+
+        filtered_queryset = queryset.filter(query_filter).distinct()
+        if filtered_queryset.exists():
+            queryset = filtered_queryset
+        else:
+            # SQLite can be case-sensitive for Cyrillic; use fallback only when SQL returned nothing.
+            matched_ids = [
+                customer.id
+                for customer in queryset.only('id', 'name', 'phone', 'phone_code')
+                if customer_matches_query(customer, query, digits_query)
+            ]
+            queryset = queryset.filter(id__in=matched_ids)
 
     return queryset
