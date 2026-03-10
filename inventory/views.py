@@ -5,6 +5,7 @@ from django.views.decorators.http import require_POST
 
 from rentals.models import RentalItem
 
+from .forms import InventoryCreateForm
 from .models import InventoryItem
 from .selectors import get_filtered_inventory
 from .services import change_item_status
@@ -17,6 +18,18 @@ def inventory_list(request):
         'status': request.GET.get('status', ''),
     }
     return render(request, 'inventory/list.html', {'items': items, 'filters': filters})
+
+
+def inventory_create(request):
+    if request.method == 'POST':
+        form = InventoryCreateForm(request.POST)
+        if form.is_valid():
+            item = form.save()
+            return redirect('inventory_detail', pk=item.pk)
+    else:
+        form = InventoryCreateForm()
+
+    return render(request, 'inventory/create.html', {'form': form})
 
 
 def inventory_detail(request, pk):
