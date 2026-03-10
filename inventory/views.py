@@ -1,8 +1,11 @@
 from django.contrib import messages
 from django.core.exceptions import ValidationError
-from django.shortcuts import redirect, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
+from rentals.models import RentalItem
+
+from .models import InventoryItem
 from .selectors import get_filtered_inventory
 from .services import change_item_status
 
@@ -14,6 +17,24 @@ def inventory_list(request):
         'status': request.GET.get('status', ''),
     }
     return render(request, 'inventory/list.html', {'items': items, 'filters': filters})
+
+
+def inventory_detail(request, pk):
+    item = get_object_or_404(InventoryItem, pk=pk)
+    rental_history = (
+        RentalItem.objects
+        .select_related('rental', 'rental__customer')
+        .filter(item=item)
+        .order_by('-rental__start_at')
+    )
+    return render(
+        request,
+        'inventory/detail.html',
+        {
+            'item': item,
+            'rental_history': rental_history,
+        },
+    )
 
 
 @require_POST

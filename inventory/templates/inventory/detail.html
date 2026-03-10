@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+
+{% block title %}Предмет инвентаря{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h2 mb-0">Предмет инвентаря</h1>
+    <a href="{% url 'inventory_list' %}" class="btn btn-secondary">Назад</a>
+</div>
+
+<div class="card shadow-sm mb-4">
+    <div class="card-body">
+        <h2 class="h5 mb-3">Информация о предмете</h2>
+        <table class="table table-borderless mb-0">
+            <tbody>
+                <tr>
+                    <th class="w-25">Тип</th>
+                    <td>{{ item.kind }}</td>
+                </tr>
+                <tr>
+                    <th>Бренд</th>
+                    <td>{{ item.brand|default:"—" }}</td>
+                </tr>
+                <tr>
+                    <th>Размер</th>
+                    <td>{{ item.size|default:"—" }}</td>
+                </tr>
+                <tr>
+                    <th>Цена за сутки</th>
+                    <td>{{ item.price_day }} ₽</td>
+                </tr>
+                <tr>
+                    <th>Статус</th>
+                    <td>{% if item.status == 'available' %}Доступно{% elif item.status == 'rented' %}В аренде{% else %}Сервис{% endif %}</td>
+                </tr>
+                <tr>
+                    <th>Дата создания</th>
+                    <td>{{ item.created_at|date:"d.m.Y H:i" }}</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="card shadow-sm">
+    <div class="card-body">
+        <h2 class="h5 mb-3">История аренд</h2>
+        {% if rental_history %}
+            <div class="table-responsive">
+                <table class="table table-striped table-hover mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>№ аренды</th>
+                            <th>Клиент</th>
+                            <th>Телефон клиента</th>
+                            <th>Начало аренды</th>
+                            <th>Конец аренды</th>
+                            <th>Статус аренды</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for row in rental_history %}
+                            <tr>
+                                <td>#{{ row.rental.id }}</td>
+                                <td>{{ row.rental.customer.name }}</td>
+                                <td>{{ row.rental.customer.full_phone|default:row.rental.customer.phone }}</td>
+                                <td>{{ row.rental.start_at|date:"d.m.Y H:i" }}</td>
+                                <td>{% if row.rental.end_at %}{{ row.rental.end_at|date:"d.m.Y H:i" }}{% else %}—{% endif %}</td>
+                                <td>{% if row.rental.status == 'open' %}Открыта{% else %}Закрыта{% endif %}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <p class="text-muted mb-0">Этот предмет ещё не использовался в арендах.</p>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

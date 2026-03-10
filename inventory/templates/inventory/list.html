@@ -62,6 +62,8 @@
                         </td>
                         <td>{{ item.price_day }} ₽</td>
                         <td>
+                            <a href="{% url 'inventory_detail' item.id %}" class="btn btn-outline-primary btn-sm mb-2">Открыть</a>
+                            <br>
                             {% if item.status == 'available' %}
                                 <form method="post" action="{% url 'inventory_to_service' item.id %}">
                                     {% csrf_token %}
