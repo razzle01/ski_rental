@@ -111,3 +111,25 @@ class RentalForm(forms.ModelForm):
                 f'Для выбранной страны номер должен содержать {rules["local_digits"]} цифр.',
             )
         return cleaned_data
+
+
+class RentalEditForm(forms.ModelForm):
+    deposit_type = forms.ChoiceField(
+        choices=[('', '— выберите залог —'), *Rental.DEPOSIT_TYPE_CHOICES],
+        required=True,
+        widget=forms.Select(attrs={'class': 'form-select'}),
+        error_messages={'required': 'Выберите залог.'},
+    )
+
+    start_at = forms.DateTimeField(
+        widget=forms.DateTimeInput(attrs={'type': 'datetime-local', 'class': 'form-control'})
+    )
+
+    class Meta:
+        model = Rental
+        fields = ['deposit_type', 'start_at']
+
+    def clean_start_at(self):
+        start_at = self.cleaned_data['start_at']
+        validate_rental_start(start_at)
+        return start_at

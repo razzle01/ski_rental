@@ -50,6 +50,8 @@
         </div>
 
         {% if rental.status == 'open' %}
+            <a href="{% url 'rental_edit' rental.id %}" class="btn btn-outline-secondary mt-3">Редактировать аренду</a>
+
             <form method="post" action="{% url 'rental_close' rental.id %}" class="mt-3">
                 {% csrf_token %}
                 <button type="submit" class="btn btn-danger">Закрыть аренду</button>

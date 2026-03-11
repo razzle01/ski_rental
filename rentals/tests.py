@@ -16,6 +16,8 @@ from rentals.services import (
     calculate_total_price,
     close_rental,
     mark_item_service,
+    remove_item_from_open_rental,
+    update_open_rental,
     validate_working_time,
 )
 from django.core.exceptions import ValidationError
@@ -334,6 +336,79 @@ class PricingServiceTests(TestCase):
         with self.assertRaisesMessage(ValidationError, 'Аренда уже отменена.'):
             cancel_rental(rental)
 
+    def test_update_open_rental_updates_allowed_fields(self):
+        rental = Rental.objects.create(
+            customer=self.customer,
+            deposit_type='passport',
+            start_at=self._aware(2026, 2, 24, 10, 0),
+            status='open',
+        )
+
+        updated = update_open_rental(
+            rental,
+            deposit_type='driver_license',
+            start_at=self._aware(2026, 2, 24, 11, 0),
+        )
+
+        updated.refresh_from_db()
+        self.assertEqual(updated.deposit_type, 'driver_license')
+        self.assertEqual(updated.start_at, self._aware(2026, 2, 24, 11, 0))
+
+    def test_update_open_rental_rejects_non_open_status(self):
+        rental = Rental.objects.create(
+            customer=self.customer,
+            deposit_type='passport',
+            start_at=self._aware(2026, 2, 24, 10, 0),
+            status='closed',
+        )
+
+        with self.assertRaisesMessage(ValidationError, 'Редактировать можно только открытую аренду.'):
+            update_open_rental(
+                rental,
+                deposit_type='other',
+                start_at=self._aware(2026, 2, 24, 11, 0),
+            )
+
+    def test_remove_item_from_open_rental_removes_item_and_restores_inventory(self):
+        rental = Rental.objects.create(
+            customer=self.customer,
+            deposit_type='passport',
+            start_at=self._aware(2026, 2, 24, 10, 0),
+            status='open',
+        )
+        item3 = InventoryItem.objects.create(
+            kind='helmet',
+            brand='Uvex',
+            model='Ultra',
+            size='L',
+            status='rented',
+            price_day=Decimal('300.00'),
+            price_evening=Decimal('200.00'),
+        )
+        RentalItem.objects.create(rental=rental, item=self.item1)
+        RentalItem.objects.create(rental=rental, item=item3)
+
+        remove_item_from_open_rental(rental.id, item3.id)
+
+        self.assertFalse(RentalItem.objects.filter(rental=rental, item=item3).exists())
+        item3.refresh_from_db()
+        self.assertEqual(item3.status, 'available')
+
+    def test_remove_item_from_open_rental_rejects_last_item(self):
+        rental = Rental.objects.create(
+            customer=self.customer,
+            deposit_type='passport',
+            start_at=self._aware(2026, 2, 24, 10, 0),
+            status='open',
+        )
+        RentalItem.objects.create(rental=rental, item=self.item1)
+
+        with self.assertRaisesMessage(
+            ValidationError,
+            'The last item cannot be removed from the rental. Use rental cancellation instead.',
+        ):
+            remove_item_from_open_rental(rental.id, self.item1.id)
+
 
 class RentalCloseViewTests(TestCase):
     def _aware(self, year, month, day, hour, minute=0):
@@ -453,6 +528,129 @@ class RentalCloseViewTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 404)
+
+
+class RentalEditViewTests(TestCase):
+    def _aware(self, year, month, day, hour, minute=0):
+        return timezone.make_aware(datetime(year, month, day, hour, minute), timezone.get_current_timezone())
+
+    def setUp(self):
+        self.customer = Customer.objects.create(name='Edit User', country='ru', phone_code='+7', phone='9991112233')
+        self.item1 = InventoryItem.objects.create(
+            kind='ski',
+            brand='Atomic',
+            model='Cloud',
+            size='165',
+            status='rented',
+            price_day=Decimal('1200.00'),
+            price_evening=Decimal('700.00'),
+        )
+        self.item2 = InventoryItem.objects.create(
+            kind='boots',
+            brand='Head',
+            model='Edge',
+            size='42',
+            status='rented',
+            price_day=Decimal('600.00'),
+            price_evening=Decimal('350.00'),
+        )
+        self.rental = Rental.objects.create(
+            customer=self.customer,
+            deposit_type='passport',
+            start_at=self._aware(2026, 2, 24, 10, 0),
+            status='open',
+        )
+        RentalItem.objects.create(rental=self.rental, item=self.item1)
+        RentalItem.objects.create(rental=self.rental, item=self.item2)
+
+    def test_edit_page_is_available_for_open_rental(self):
+        response = self.client.get(reverse('rental_edit', args=[self.rental.pk]))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Редактирование аренды')
+
+    def test_edit_page_is_blocked_for_closed_rental(self):
+        self.rental.status = 'closed'
+        self.rental.save(update_fields=['status'])
+
+        response = self.client.get(reverse('rental_edit', args=[self.rental.pk]), follow=True)
+
+        self.assertRedirects(response, reverse('rental_detail', args=[self.rental.pk]))
+        messages = list(response.context['messages'])
+        self.assertTrue(any('Редактировать можно только открытую аренду.' in str(message) for message in messages))
+
+    def test_edit_page_is_blocked_for_cancelled_rental(self):
+        self.rental.status = 'cancelled'
+        self.rental.save(update_fields=['status'])
+
+        response = self.client.get(reverse('rental_edit', args=[self.rental.pk]), follow=True)
+
+        self.assertRedirects(response, reverse('rental_detail', args=[self.rental.pk]))
+        messages = list(response.context['messages'])
+        self.assertTrue(any('Редактировать можно только открытую аренду.' in str(message) for message in messages))
+
+    def test_edit_post_updates_only_allowed_fields(self):
+        response = self.client.post(
+            reverse('rental_edit', args=[self.rental.pk]),
+            data={
+                'deposit_type': 'driver_license',
+                'start_at': '2026-02-24T11:30',
+            },
+            follow=True,
+        )
+
+        self.assertRedirects(response, reverse('rental_detail', args=[self.rental.pk]))
+        self.rental.refresh_from_db()
+        self.assertEqual(self.rental.deposit_type, 'driver_license')
+        self.assertEqual(self.rental.start_at, self._aware(2026, 2, 24, 11, 30))
+
+    def test_list_and_detail_show_edit_button_only_for_open_rentals(self):
+        closed_rental = Rental.objects.create(
+            customer=self.customer,
+            deposit_type='passport',
+            start_at=self._aware(2026, 2, 24, 12, 0),
+            status='closed',
+        )
+
+        list_response = self.client.get(reverse('rental_list'))
+        self.assertContains(list_response, reverse('rental_edit', args=[self.rental.pk]))
+        self.assertNotContains(list_response, reverse('rental_edit', args=[closed_rental.pk]))
+
+        open_detail = self.client.get(reverse('rental_detail', args=[self.rental.pk]))
+        closed_detail = self.client.get(reverse('rental_detail', args=[closed_rental.pk]))
+        self.assertContains(open_detail, reverse('rental_edit', args=[self.rental.pk]))
+        self.assertNotContains(closed_detail, reverse('rental_edit', args=[closed_rental.pk]))
+
+    def test_remove_item_from_edit_view(self):
+        response = self.client.post(reverse('rental_item_remove', args=[self.rental.pk, self.item2.pk]), follow=True)
+
+        self.assertRedirects(response, reverse('rental_edit', args=[self.rental.pk]))
+        self.assertFalse(RentalItem.objects.filter(rental=self.rental, item=self.item2).exists())
+        self.item2.refresh_from_db()
+        self.assertEqual(self.item2.status, 'available')
+
+    def test_remove_last_item_is_blocked(self):
+        RentalItem.objects.filter(rental=self.rental, item=self.item2).delete()
+
+        response = self.client.post(reverse('rental_item_remove', args=[self.rental.pk, self.item1.pk]), follow=True)
+
+        self.assertRedirects(response, reverse('rental_edit', args=[self.rental.pk]))
+        self.assertTrue(RentalItem.objects.filter(rental=self.rental, item=self.item1).exists())
+        messages = list(response.context['messages'])
+        self.assertTrue(
+            any(
+                'The last item cannot be removed from the rental. Use rental cancellation instead.' in str(message)
+                for message in messages
+            )
+        )
+
+    def test_remove_item_is_blocked_for_non_open_rental(self):
+        self.rental.status = 'closed'
+        self.rental.save(update_fields=['status'])
+
+        response = self.client.post(reverse('rental_item_remove', args=[self.rental.pk, self.item2.pk]), follow=True)
+
+        self.assertRedirects(response, reverse('rental_detail', args=[self.rental.pk]))
+        self.assertTrue(RentalItem.objects.filter(rental=self.rental, item=self.item2).exists())
 
 
 class RentalCreateFlowTests(TestCase):

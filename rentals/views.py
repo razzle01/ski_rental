@@ -10,7 +10,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 
 from .models import Rental, RentalItem
-from .forms import RentalForm
+from .forms import RentalEditForm, RentalForm
 from .services import (
     cancel_rental,
     close_rental,
@@ -18,7 +18,9 @@ from .services import (
     mark_item_service,
     normalize_local_phone,
     normalize_phone_code,
+    remove_item_from_open_rental,
     resolve_customer_by_phone,
+    update_open_rental,
 )
 from .selectors import get_filtered_rentals
 
@@ -137,6 +139,43 @@ def rental_detail(request, pk):
     )
 
 
+def rental_edit(request, pk):
+    rental = get_object_or_404(Rental, pk=pk)
+    if rental.status != 'open':
+        messages.error(request, 'Редактировать можно только открытую аренду.')
+        return redirect('rental_detail', pk=pk)
+
+    if request.method == 'POST':
+        form = RentalEditForm(request.POST, instance=rental)
+        if form.is_valid():
+            try:
+                update_open_rental(
+                    rental,
+                    deposit_type=form.cleaned_data['deposit_type'],
+                    start_at=form.cleaned_data['start_at'],
+                )
+            except ValidationError as exc:
+                form.add_error(None, exc.message)
+            else:
+                messages.success(request, 'Аренда обновлена.')
+                return redirect('rental_detail', pk=pk)
+    else:
+        form = RentalEditForm(instance=rental)
+
+    rental_items = rental.rentalitem_set.select_related('item')
+    can_remove_items = rental_items.count() > 1
+    return render(
+        request,
+        'rentals/edit.html',
+        {
+            'rental': rental,
+            'form': form,
+            'rental_items': rental_items,
+            'can_remove_items': can_remove_items,
+        },
+    )
+
+
 @require_POST
 def rental_cancel(request, pk):
     rental = get_object_or_404(Rental, pk=pk)
@@ -145,6 +184,17 @@ def rental_cancel(request, pk):
     except ValidationError as exc:
         messages.error(request, exc.message)
     return redirect('rental_list')
+
+
+@require_POST
+def rental_item_remove(request, pk, item_id):
+    try:
+        remove_item_from_open_rental(pk, item_id)
+    except ValidationError as exc:
+        messages.error(request, exc.message)
+    else:
+        messages.success(request, 'Предмет удален из аренды.')
+    return redirect('rental_edit', pk=pk)
 
 
 @require_POST

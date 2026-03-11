@@ -276,6 +276,46 @@ def close_rental(rental, *, end_at_override=None):
     return rental
 
 
+def update_open_rental(rental, *, deposit_type, start_at):
+    with transaction.atomic():
+        rental.refresh_from_db(fields=['status', 'deposit_type', 'start_at'])
+        if rental.status != 'open':
+            raise ValidationError('Редактировать можно только открытую аренду.')
+
+        rental.deposit_type = deposit_type
+        rental.start_at = start_at
+        rental.save(update_fields=['deposit_type', 'start_at'])
+
+    return rental
+
+
+def remove_item_from_open_rental(rental_id, item_id):
+    with transaction.atomic():
+        rental = Rental.objects.select_for_update().filter(pk=rental_id).first()
+        if rental is None:
+            raise ValidationError('Аренда не найдена.')
+
+        if rental.status != 'open':
+            raise ValidationError('Редактировать можно только открытую аренду.')
+
+        rental_items = RentalItem.objects.select_for_update().filter(rental_id=rental_id)
+        if rental_items.count() <= 1:
+            raise ValidationError('The last item cannot be removed from the rental. Use rental cancellation instead.')
+
+        rental_item = rental_items.filter(item_id=item_id).first()
+        if rental_item is None:
+            raise ValidationError('Предмет не найден в этой аренде.')
+
+        item = InventoryItem.objects.select_for_update().get(pk=item_id)
+        rental_item.delete()
+
+        if item.status == 'rented':
+            item.status = 'available'
+            item.save(update_fields=['status'])
+
+    return rental
+
+
 def cancel_rental(rental):
     with transaction.atomic():
         rental.refresh_from_db(fields=['status', 'end_at', 'total_price', 'breakdown'])
