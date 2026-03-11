@@ -13,19 +13,19 @@
         href="{% url 'customers_list' %}{% if status_querystrings.all %}?{{ status_querystrings.all }}{% endif %}"
         class="btn {% if status_filter == 'all' %}btn-primary{% else %}btn-outline-primary{% endif %}"
     >
-        All
+        Все
     </a>
     <a
         href="{% url 'customers_list' %}?{{ status_querystrings.active }}"
         class="btn {% if status_filter == 'active' %}btn-primary{% else %}btn-outline-primary{% endif %}"
     >
-        Active
+        Активные
     </a>
     <a
         href="{% url 'customers_list' %}?{{ status_querystrings.inactive }}"
         class="btn {% if status_filter == 'inactive' %}btn-primary{% else %}btn-outline-primary{% endif %}"
     >
-        Inactive
+        Неактивные
     </a>
 </div>
 
