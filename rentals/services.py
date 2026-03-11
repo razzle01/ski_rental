@@ -237,7 +237,7 @@ def cancel_rental(rental):
             raise ValidationError('Нельзя отменить закрытую аренду.')
 
         if rental.status == 'cancelled':
-            return rental
+            raise ValidationError('Аренда уже отменена.')
 
         rental.status = 'cancelled'
         rental.end_at = None

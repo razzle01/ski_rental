@@ -317,6 +317,17 @@ class PricingServiceTests(TestCase):
         with self.assertRaisesMessage(ValidationError, 'Нельзя отменить закрытую аренду.'):
             cancel_rental(rental)
 
+    def test_cancel_rental_rejects_already_cancelled_rental(self):
+        rental = Rental.objects.create(
+            customer=self.customer,
+            deposit_type='passport',
+            start_at=self._aware(2026, 2, 24, 10, 0),
+            status='cancelled',
+        )
+
+        with self.assertRaisesMessage(ValidationError, 'Аренда уже отменена.'):
+            cancel_rental(rental)
+
 
 class RentalCloseViewTests(TestCase):
     def _aware(self, year, month, day, hour, minute=0):
@@ -391,6 +402,17 @@ class RentalCloseViewTests(TestCase):
         self.assertEqual(self.rental.status, 'closed')
         messages = list(response.context['messages'])
         self.assertTrue(any('Нельзя отменить закрытую аренду.' in str(message) for message in messages))
+
+    def test_cancel_view_shows_error_for_already_cancelled_rental(self):
+        self.rental.status = 'cancelled'
+        self.rental.save(update_fields=['status'])
+
+        response = self.client.post(reverse('rental_cancel', args=[self.rental.pk]), follow=True)
+
+        self.rental.refresh_from_db()
+        self.assertEqual(self.rental.status, 'cancelled')
+        messages = list(response.context['messages'])
+        self.assertTrue(any('Аренда уже отменена.' in str(message) for message in messages))
 
     @override_settings(DEBUG=True)
     def test_close_debug_view_closes_with_custom_end_time(self):
