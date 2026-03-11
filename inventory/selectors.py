@@ -19,7 +19,7 @@ def get_filtered_inventory(params):
     queryset = InventoryItem.objects.all()
 
     status = (params.get('status') or '').strip()
-    if status in {'available', 'rented', 'service'}:
+    if status in {'available', 'rented', 'service', 'written_off'}:
         queryset = queryset.filter(status=status)
 
     query = (params.get('q') or '').strip()

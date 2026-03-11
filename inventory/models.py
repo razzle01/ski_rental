@@ -7,6 +7,7 @@ class InventoryItem(models.Model):
         ('available', 'Available'),
         ('rented', 'Rented'),
         ('service', 'Service'),
+        ('written_off', 'Written off'),
     ]
 
     TYPE_CHOICES = [

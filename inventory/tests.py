@@ -1,8 +1,10 @@
+from django.core.exceptions import ValidationError
 from django.test import TestCase
 from django.urls import reverse
 
 from inventory.models import InventoryItem
-from inventory.services import change_item_status
+from inventory.selectors import get_filtered_inventory
+from inventory.services import change_item_status, write_off_item
 
 
 class InventoryStatusChangeTests(TestCase):
@@ -52,3 +54,130 @@ class InventoryStatusChangeTests(TestCase):
         self.assertEqual(item.status, 'rented')
         messages = list(response.context['messages'])
         self.assertTrue(any('Нельзя изменить статус предмета, пока он находится в аренде.' in str(message) for message in messages))
+
+
+class InventoryWriteOffTests(TestCase):
+    def test_service_item_can_be_written_off(self):
+        item = InventoryItem.objects.create(
+            kind='ski',
+            brand='Atomic',
+            model='Redster',
+            size='170',
+            status='service',
+            price_day=100,
+        )
+
+        write_off_item(item.id)
+        item.refresh_from_db()
+
+        self.assertEqual(item.status, 'written_off')
+
+    def test_rented_item_cannot_be_written_off(self):
+        item = InventoryItem.objects.create(
+            kind='ski',
+            brand='Atomic',
+            model='Redster',
+            size='170',
+            status='rented',
+            price_day=100,
+        )
+
+        with self.assertRaisesMessage(ValidationError, 'Нельзя списать предмет, пока он находится в аренде.'):
+            write_off_item(item.id)
+
+    def test_write_off_view_redirects_to_item_detail(self):
+        item = InventoryItem.objects.create(
+            kind='ski',
+            brand='Atomic',
+            model='Redster',
+            size='170',
+            status='available',
+            price_day=100,
+        )
+
+        response = self.client.post(reverse('inventory_write_off', args=[item.id]))
+        item.refresh_from_db()
+
+        self.assertEqual(response.status_code, 302)
+        self.assertRedirects(response, reverse('inventory_detail', args=[item.id]), fetch_redirect_response=False)
+        self.assertEqual(item.status, 'written_off')
+
+    def test_write_off_view_shows_error_for_rented_item(self):
+        item = InventoryItem.objects.create(
+            kind='ski',
+            brand='Atomic',
+            model='Redster',
+            size='170',
+            status='rented',
+            price_day=100,
+        )
+
+        response = self.client.post(reverse('inventory_write_off', args=[item.id]), follow=True)
+        item.refresh_from_db()
+
+        self.assertEqual(item.status, 'rented')
+        messages = list(response.context['messages'])
+        self.assertTrue(any('Нельзя списать предмет, пока он находится в аренде.' in str(message) for message in messages))
+
+
+class InventoryStatusFilterTests(TestCase):
+    def setUp(self):
+        self.available_item = InventoryItem.objects.create(
+            kind='ski',
+            brand='A',
+            model='Avail',
+            size='170',
+            status='available',
+            price_day=100,
+        )
+        self.written_off_item = InventoryItem.objects.create(
+            kind='boots',
+            brand='B',
+            model='Off',
+            size='42',
+            status='written_off',
+            price_day=100,
+        )
+
+    def test_status_filter_returns_written_off_items(self):
+        items = get_filtered_inventory({'status': 'written_off'})
+        self.assertNotIn(self.available_item, items)
+        self.assertIn(self.written_off_item, items)
+
+    def test_without_status_filter_returns_all_items(self):
+        items = get_filtered_inventory({})
+        self.assertIn(self.available_item, items)
+        self.assertIn(self.written_off_item, items)
+
+
+class InventoryTemplateBehaviorTests(TestCase):
+    def test_inventory_list_has_no_service_status_actions(self):
+        item = InventoryItem.objects.create(
+            kind='ski',
+            brand='Atomic',
+            model='Redster',
+            size='170',
+            status='available',
+            price_day=100,
+        )
+
+        response = self.client.get(reverse('inventory_list'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, reverse('inventory_to_service', args=[item.id]))
+        self.assertNotContains(response, reverse('inventory_to_available', args=[item.id]))
+
+    def test_inventory_detail_write_off_has_confirmation(self):
+        item = InventoryItem.objects.create(
+            kind='ski',
+            brand='Atomic',
+            model='Redster',
+            size='170',
+            status='available',
+            price_day=100,
+        )
+
+        response = self.client.get(reverse('inventory_detail', args=[item.id]))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'onsubmit="return confirm(')

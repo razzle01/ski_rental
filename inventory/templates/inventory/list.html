@@ -33,10 +33,11 @@
 </form>
 
 <div class="mb-3">
-    <a class="btn btn-outline-secondary btn-sm" href="{% url 'inventory_list' %}{% if filters.q %}?q={{ filters.q|urlencode }}{% endif %}">Все</a>
+    <a class="btn btn-outline-secondary btn-sm" href="{% url 'inventory_list' %}{% if filters.q %}?q={{ filters.q|urlencode }}{% endif %}">Все статусы</a>
     <a class="btn btn-outline-success btn-sm" href="{% url 'inventory_list' %}?status=available{% if filters.q %}&q={{ filters.q|urlencode }}{% endif %}">Доступно</a>
     <a class="btn btn-outline-primary btn-sm" href="{% url 'inventory_list' %}?status=rented{% if filters.q %}&q={{ filters.q|urlencode }}{% endif %}">В аренде</a>
     <a class="btn btn-outline-warning btn-sm" href="{% url 'inventory_list' %}?status=service{% if filters.q %}&q={{ filters.q|urlencode }}{% endif %}">Сервис</a>
+    <a class="btn btn-outline-dark btn-sm" href="{% url 'inventory_list' %}?status=written_off{% if filters.q %}&q={{ filters.q|urlencode }}{% endif %}">Списано</a>
 </div>
 
 <div class="card shadow-sm">
@@ -62,24 +63,18 @@
                         <td>{{ item.size|default:"—" }}</td>
                         <td>{{ item.price_day }} ₽</td>
                         <td>
-                            {% if item.status == 'available' %}Доступно{% elif item.status == 'rented' %}В аренде{% else %}Сервис{% endif %}
+                            {% if item.status == 'available' %}
+                                Доступно
+                            {% elif item.status == 'rented' %}
+                                В аренде
+                            {% elif item.status == 'service' %}
+                                Сервис
+                            {% else %}
+                                Списан
+                            {% endif %}
                         </td>
                         <td>
-                            <a href="{% url 'inventory_detail' item.id %}" class="btn btn-outline-primary btn-sm mb-2">Открыть</a>
-                            <br>
-                            {% if item.status == 'available' %}
-                                <form method="post" action="{% url 'inventory_to_service' item.id %}">
-                                    {% csrf_token %}
-                                    <button type="submit" class="btn btn-outline-warning btn-sm">В сервис</button>
-                                </form>
-                            {% elif item.status == 'service' %}
-                                <form method="post" action="{% url 'inventory_to_available' item.id %}">
-                                    {% csrf_token %}
-                                    <button type="submit" class="btn btn-outline-success btn-sm">Вернуть в эксплуатацию</button>
-                                </form>
-                            {% else %}
-                                —
-                            {% endif %}
+                            <a href="{% url 'inventory_detail' item.id %}" class="btn btn-outline-primary btn-sm">Открыть</a>
                         </td>
                     </tr>
                 {% empty %}

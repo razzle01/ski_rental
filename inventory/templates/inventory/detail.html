@@ -3,6 +3,23 @@
 {% block title %}Предмет инвентаря{% endblock %}
 
 {% block content %}
+<style>
+    .write-off-btn {
+        color: #212529;
+        background-color: #fff;
+        border-color: #6c757d;
+    }
+
+    .write-off-btn:hover,
+    .write-off-btn:focus {
+        color: #fff;
+        background-color: #000;
+        border-color: #000;
+        box-shadow: none;
+        outline: none;
+    }
+</style>
+
 <div class="d-flex justify-content-between align-items-center mb-3">
     <h1 class="h2 mb-0">Предмет инвентаря</h1>
     <div class="d-flex gap-2">
@@ -10,6 +27,12 @@
         <a href="{% url 'inventory_list' %}" class="btn btn-secondary">Назад</a>
     </div>
 </div>
+
+{% if messages %}
+    {% for message in messages %}
+        <div class="alert alert-danger">{{ message }}</div>
+    {% endfor %}
+{% endif %}
 
 <div class="card shadow-sm mb-4">
     <div class="card-body">
@@ -38,7 +61,17 @@
                 </tr>
                 <tr>
                     <th>Статус</th>
-                    <td>{% if item.status == 'available' %}Доступно{% elif item.status == 'rented' %}В аренде{% else %}Сервис{% endif %}</td>
+                    <td>
+                        {% if item.status == 'available' %}
+                            Доступно
+                        {% elif item.status == 'rented' %}
+                            В аренде
+                        {% elif item.status == 'service' %}
+                            Сервис
+                        {% else %}
+                            Списан
+                        {% endif %}
+                    </td>
                 </tr>
                 <tr>
                     <th>Дата создания</th>
@@ -46,6 +79,32 @@
                 </tr>
             </tbody>
         </table>
+    </div>
+</div>
+
+<div class="card shadow-sm mb-4">
+    <div class="card-body">
+        <h2 class="h5 mb-3">Действия</h2>
+        <div class="d-flex flex-wrap gap-2">
+            {% if item.status == 'available' %}
+                <form method="post" action="{% url 'inventory_to_service' item.id %}">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-outline-warning">В сервис</button>
+                </form>
+            {% elif item.status == 'service' %}
+                <form method="post" action="{% url 'inventory_to_available' item.id %}">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-outline-success">Вернуть в эксплуатацию</button>
+                </form>
+            {% endif %}
+
+            {% if item.status == 'available' or item.status == 'service' %}
+                <form method="post" action="{% url 'inventory_write_off' item.id %}" onsubmit="return confirm('Подтвердите списание: предмет будет переведён в статус «Списан». Продолжить?');">
+                    {% csrf_token %}
+                    <button type="submit" class="btn write-off-btn">Списать</button>
+                </form>
+            {% endif %}
+        </div>
     </div>
 </div>
 

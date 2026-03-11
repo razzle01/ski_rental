@@ -8,7 +8,7 @@ from rentals.models import RentalItem
 from .forms import InventoryCreateForm, InventoryEditForm
 from .models import InventoryItem
 from .selectors import get_filtered_inventory
-from .services import change_item_status
+from .services import change_item_status, write_off_item
 
 
 def inventory_list(request):
@@ -81,3 +81,13 @@ def inventory_to_available(request, pk):
         messages.error(request, exc.message)
 
     return redirect('inventory_list')
+
+
+@require_POST
+def inventory_write_off(request, pk):
+    try:
+        write_off_item(pk)
+    except ValidationError as exc:
+        messages.error(request, exc.message)
+
+    return redirect('inventory_detail', pk=pk)
