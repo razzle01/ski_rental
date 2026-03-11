@@ -1,4 +1,5 @@
 from django.shortcuts import get_object_or_404, redirect, render
+from django.db.models import Exists, OuterRef
 
 from rentals.models import Rental
 
@@ -8,6 +9,30 @@ from .selectors import get_filtered_customers
 
 def customers_list(request):
     customers = get_filtered_customers(request.GET)
+    status_filter = (request.GET.get('status') or '').strip().lower()
+    if status_filter not in {'active', 'inactive'}:
+        status_filter = 'all'
+
+    open_rentals = Rental.objects.filter(customer_id=OuterRef('pk'), status='open')
+    if status_filter == 'active':
+        customers = customers.annotate(has_open_rental=Exists(open_rentals)).filter(has_open_rental=True)
+    elif status_filter == 'inactive':
+        customers = customers.annotate(has_open_rental=Exists(open_rentals)).filter(has_open_rental=False)
+
+    status_base_params = request.GET.copy()
+    status_base_params.pop('status', None)
+    status_querystrings = {
+        'all': status_base_params.urlencode(),
+    }
+
+    active_params = status_base_params.copy()
+    active_params['status'] = 'active'
+    status_querystrings['active'] = active_params.urlencode()
+
+    inactive_params = status_base_params.copy()
+    inactive_params['status'] = 'inactive'
+    status_querystrings['inactive'] = inactive_params.urlencode()
+
     filters = {
         'q': request.GET.get('q', ''),
         'country': request.GET.get('country', ''),
@@ -18,6 +43,8 @@ def customers_list(request):
         'customers': customers,
         'filters': filters,
         'country_choices': Customer._meta.get_field('country').choices,
+        'status_filter': status_filter,
+        'status_querystrings': status_querystrings,
     }
     return render(request, 'customers/list.html', context)
 

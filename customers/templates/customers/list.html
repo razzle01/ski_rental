@@ -8,8 +8,32 @@
     <a class="btn btn-primary" href="{% url 'customer_create' %}">Добавить клиента</a>
 </div>
 
+<div class="btn-group mb-3" role="group" aria-label="Фильтр по активности клиента">
+    <a
+        href="{% url 'customers_list' %}{% if status_querystrings.all %}?{{ status_querystrings.all }}{% endif %}"
+        class="btn {% if status_filter == 'all' %}btn-primary{% else %}btn-outline-primary{% endif %}"
+    >
+        All
+    </a>
+    <a
+        href="{% url 'customers_list' %}?{{ status_querystrings.active }}"
+        class="btn {% if status_filter == 'active' %}btn-primary{% else %}btn-outline-primary{% endif %}"
+    >
+        Active
+    </a>
+    <a
+        href="{% url 'customers_list' %}?{{ status_querystrings.inactive }}"
+        class="btn {% if status_filter == 'inactive' %}btn-primary{% else %}btn-outline-primary{% endif %}"
+    >
+        Inactive
+    </a>
+</div>
+
 <form method="get" class="card shadow-sm mb-3">
     <div class="card-body">
+        {% if status_filter != 'all' %}
+            <input type="hidden" name="status" value="{{ status_filter }}">
+        {% endif %}
         <div class="row g-3">
             <div class="col-md-4">
                 <label class="form-label">Поиск</label>

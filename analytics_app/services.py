@@ -77,9 +77,10 @@ def get_daily_revenue(days=14):
         )
     }
 
+    # Newest first: today, yesterday, ..., oldest day in the period.
     result = []
     for offset in range(days):
-        day = start_date + timedelta(days=offset)
+        day = today - timedelta(days=offset)
         result.append({'date': day, 'revenue': revenue_rows.get(day, ZERO_DECIMAL)})
 
     return result
