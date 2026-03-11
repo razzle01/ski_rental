@@ -4,6 +4,7 @@ from .views import (
     rental_close,
     rental_close_debug,
     rental_create,
+    rental_customer_lookup,
     rental_detail,
     rental_item_service,
     rental_list,
@@ -12,6 +13,7 @@ from .views import (
 urlpatterns = [
     path('', rental_list, name='rental_list'),
     path('new/', rental_create, name='rental_create'),
+    path('customer-lookup/', rental_customer_lookup, name='rental_customer_lookup'),
     path('<int:pk>/', rental_detail, name='rental_detail'),
     path('<int:pk>/cancel/', rental_cancel, name='rental_cancel'),
     path('<int:pk>/close/', rental_close, name='rental_close'),

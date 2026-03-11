@@ -1,10 +1,12 @@
 from datetime import datetime, time, timedelta
 from decimal import Decimal
+import re
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
 
+from customers.models import Customer
 from inventory.models import InventoryItem
 
 from .models import Rental, RentalItem
@@ -31,6 +33,23 @@ def _ensure_aware(dt):
     if timezone.is_aware(dt):
         return dt
     return timezone.make_aware(dt, timezone.get_current_timezone())
+
+
+def normalize_phone_code(value):
+    raw = (value or '').strip()
+    if not raw:
+        return ''
+    if raw.startswith('+'):
+        digits = re.sub(r'\D', '', raw[1:])
+    else:
+        digits = re.sub(r'\D', '', raw)
+    if not digits:
+        return ''
+    return f'+{digits}'
+
+
+def normalize_local_phone(value):
+    return re.sub(r'\D', '', value or '')
 
 
 def validate_working_time(dt):
@@ -132,29 +151,57 @@ def calculate_total_price(rental, breakdown=None, *, daily_price_total=None):
     return Decimal(breakdown['charged_days']) * daily_price_total
 
 
-def create_rental(customer, deposit_type, start_at, selected_items):
+def _create_rental_for_customer(customer, deposit_type, start_at, selected_items):
     selected_ids = list(selected_items.values_list('id', flat=True))
 
+    locked_items = list(
+        InventoryItem.objects.select_for_update().filter(id__in=selected_ids)
+    )
+
+    if len(locked_items) != len(selected_ids):
+        raise ValidationError(
+            'Один или несколько выбранных предметов уже заняты. Обновите страницу.'
+        )
+
+    if any(item.status != 'available' for item in locked_items):
+        raise ValidationError(
+            'Один или несколько выбранных предметов уже заняты. Обновите страницу.'
+        )
+
+    rental = Rental.objects.create(customer=customer, deposit_type=deposit_type, start_at=start_at)
+    RentalItem.objects.bulk_create(
+        [RentalItem(rental=rental, item=item) for item in locked_items]
+    )
+    InventoryItem.objects.filter(id__in=selected_ids).update(status='rented')
+    return rental
+
+
+def create_rental(customer, deposit_type, start_at, selected_items):
     with transaction.atomic():
-        locked_items = list(
-            InventoryItem.objects.select_for_update().filter(id__in=selected_ids)
+        rental = _create_rental_for_customer(customer, deposit_type, start_at, selected_items)
+
+    return rental
+
+
+def resolve_customer_by_phone(phone_code, phone):
+    return Customer.objects.filter(phone_code=phone_code, phone=phone).first()
+
+
+def create_rental_with_customer_data(*, customer_data, deposit_type, start_at, selected_items):
+    with transaction.atomic():
+        customer = resolve_customer_by_phone(
+            customer_data['phone_code'],
+            customer_data['phone'],
         )
-
-        if len(locked_items) != len(selected_ids):
-            raise ValidationError(
-                'Один или несколько выбранных предметов уже заняты. Обновите страницу.'
+        if customer is None:
+            customer = Customer.objects.create(
+                name=customer_data['name'],
+                country=customer_data['country'],
+                phone_code=customer_data['phone_code'],
+                phone=customer_data['phone'],
+                additional_info=customer_data.get('additional_info', ''),
             )
-
-        if any(item.status != 'available' for item in locked_items):
-            raise ValidationError(
-                'Один или несколько выбранных предметов уже заняты. Обновите страницу.'
-            )
-
-        rental = Rental.objects.create(customer=customer, deposit_type=deposit_type, start_at=start_at)
-        RentalItem.objects.bulk_create(
-            [RentalItem(rental=rental, item=item) for item in locked_items]
-        )
-        InventoryItem.objects.filter(id__in=selected_ids).update(status='rented')
+        rental = _create_rental_for_customer(customer, deposit_type, start_at, selected_items)
 
     return rental
 

@@ -1,12 +1,48 @@
 from django import forms
 
+from customers.models import Customer
+from customers.constants import COUNTRY_PHONE_RULES
 from inventory.models import InventoryItem
 
 from .models import Rental
-from .services import validate_rental_start
+from .services import normalize_local_phone, normalize_phone_code, validate_rental_start
 
 
 class RentalForm(forms.ModelForm):
+    customer_name = forms.CharField(
+        max_length=255,
+        required=True,
+        widget=forms.TextInput(attrs={'class': 'form-control'}),
+        error_messages={'required': 'Введите имя клиента.'},
+    )
+    customer_country = forms.ChoiceField(
+        choices=[('', '— выберите страну —'), *Customer._meta.get_field('country').choices],
+        required=True,
+        error_messages={'required': 'Выберите страну.'},
+        widget=forms.Select(attrs={'class': 'form-select'}),
+    )
+    customer_phone_code = forms.CharField(
+        required=True,
+        max_length=5,
+        widget=forms.TextInput(attrs={'class': 'form-control', 'placeholder': '+7'}),
+        error_messages={'required': 'Введите код страны.'},
+    )
+    customer_phone = forms.CharField(
+        required=True,
+        max_length=20,
+        widget=forms.TextInput(attrs={'class': 'form-control'}),
+        error_messages={'required': 'Введите номер телефона.'},
+    )
+    customer_additional_info = forms.CharField(
+        required=False,
+        widget=forms.Textarea(attrs={'class': 'form-control', 'rows': 3}),
+    )
+    use_existing_customer = forms.CharField(
+        required=False,
+        initial='',
+        widget=forms.HiddenInput(),
+    )
+
     deposit_type = forms.ChoiceField(
         choices=[('', '— выберите залог —'), *Rental.DEPOSIT_TYPE_CHOICES],
         required=True,
@@ -29,12 +65,49 @@ class RentalForm(forms.ModelForm):
 
     class Meta:
         model = Rental
-        fields = ['customer', 'deposit_type', 'start_at']
-        widgets = {
-            'customer': forms.Select(attrs={'class': 'form-select'}),
-        }
+        fields = ['deposit_type', 'start_at']
 
     def clean_start_at(self):
         start_at = self.cleaned_data['start_at']
         validate_rental_start(start_at)
         return start_at
+
+    def clean_customer_name(self):
+        value = (self.cleaned_data.get('customer_name') or '').strip()
+        if not value:
+            raise forms.ValidationError('Введите имя клиента.')
+        return value
+
+    def clean_customer_country(self):
+        value = self.cleaned_data.get('customer_country')
+        if not value:
+            raise forms.ValidationError('Выберите страну.')
+        return value
+
+    def clean_customer_phone_code(self):
+        value = normalize_phone_code(self.cleaned_data.get('customer_phone_code'))
+        if not value:
+            raise forms.ValidationError('Введите код страны.')
+        return value
+
+    def clean_customer_phone(self):
+        value = normalize_local_phone(self.cleaned_data.get('customer_phone'))
+        if not value:
+            raise forms.ValidationError('Введите номер телефона.')
+        return value
+
+    def clean(self):
+        cleaned_data = super().clean()
+        country = cleaned_data.get('customer_country')
+        phone = cleaned_data.get('customer_phone')
+
+        if not country or not phone:
+            return cleaned_data
+
+        rules = COUNTRY_PHONE_RULES.get(country)
+        if rules and len(phone) != rules['local_digits']:
+            self.add_error(
+                'customer_phone',
+                f'Для выбранной страны номер должен содержать {rules["local_digits"]} цифр.',
+            )
+        return cleaned_data

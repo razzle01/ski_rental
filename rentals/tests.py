@@ -26,7 +26,6 @@ class RentalFormValidationTests(TestCase):
         return timezone.make_aware(datetime(year, month, day, hour, minute), timezone.get_current_timezone())
 
     def setUp(self):
-        self.customer = Customer.objects.create(name='Иван', country='ru', phone_code='+7', phone='9991234567')
         self.item = InventoryItem.objects.create(
             kind='ski',
             brand='Rossignol',
@@ -46,30 +45,33 @@ class RentalFormValidationTests(TestCase):
             price_evening=Decimal('600.00'),
         )
 
+    def _base_form_data(self):
+        return {
+            'customer_name': 'Иван',
+            'customer_country': 'ru',
+            'customer_phone_code': '+7',
+            'customer_phone': '9991234567',
+            'customer_additional_info': '',
+            'deposit_type': 'passport',
+            'start_at': '2026-02-24T17:30',
+            'items': [self.item.pk],
+        }
+
     @patch('rentals.services.timezone.now')
     def test_start_at_within_one_minute_is_valid(self, mocked_now):
         mocked_now.return_value = self._aware(2026, 2, 24, 17, 30)
 
         form = RentalForm(
-            data={
-                'customer': self.customer.pk,
-                'deposit_type': 'passport',
-                'start_at': '2026-02-24T17:30',
-                'items': [self.item.pk],
-            }
+            data=self._base_form_data()
         )
 
         self.assertTrue(form.is_valid())
 
     def test_deposit_type_is_required(self):
-        form = RentalForm(
-            data={
-                'customer': self.customer.pk,
-                'deposit_type': '',
-                'start_at': '2026-02-24T10:30',
-                'items': [self.item.pk],
-            }
-        )
+        data = self._base_form_data()
+        data['deposit_type'] = ''
+        data['start_at'] = '2026-02-24T10:30'
+        form = RentalForm(data=data)
 
         self.assertFalse(form.is_valid())
         self.assertIn('Выберите залог.', form.errors['deposit_type'])
@@ -78,14 +80,9 @@ class RentalFormValidationTests(TestCase):
     def test_start_at_outside_working_hours_is_invalid(self, mocked_now):
         mocked_now.return_value = self._aware(2026, 2, 24, 22, 59)
 
-        form = RentalForm(
-            data={
-                'customer': self.customer.pk,
-                'deposit_type': 'passport',
-                'start_at': '2026-02-24T23:00',
-                'items': [self.item.pk],
-            }
-        )
+        data = self._base_form_data()
+        data['start_at'] = '2026-02-24T23:00'
+        form = RentalForm(data=data)
 
         self.assertFalse(form.is_valid())
         self.assertIn(
@@ -97,14 +94,9 @@ class RentalFormValidationTests(TestCase):
     def test_start_at_more_than_one_minute_from_now_is_allowed_for_manual_testing(self, mocked_now):
         mocked_now.return_value = self._aware(2026, 2, 24, 17, 30)
 
-        form = RentalForm(
-            data={
-                'customer': self.customer.pk,
-                'deposit_type': 'passport',
-                'start_at': '2026-02-24T17:32',
-                'items': [self.item.pk],
-            }
-        )
+        data = self._base_form_data()
+        data['start_at'] = '2026-02-24T17:32'
+        form = RentalForm(data=data)
 
         self.assertTrue(form.is_valid())
 
@@ -112,6 +104,20 @@ class RentalFormValidationTests(TestCase):
         form = RentalForm()
         self.assertIn(self.item, form.fields['items'].queryset)
         self.assertNotIn(self.written_off_item, form.fields['items'].queryset)
+
+    def test_customer_fields_are_required(self):
+        data = self._base_form_data()
+        data['customer_name'] = ''
+        data['customer_country'] = ''
+        data['customer_phone_code'] = ''
+        data['customer_phone'] = ''
+        form = RentalForm(data=data)
+
+        self.assertFalse(form.is_valid())
+        self.assertIn('customer_name', form.errors)
+        self.assertIn('customer_country', form.errors)
+        self.assertIn('customer_phone_code', form.errors)
+        self.assertIn('customer_phone', form.errors)
 
 
 class PricingServiceTests(TestCase):
@@ -447,6 +453,95 @@ class RentalCloseViewTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 404)
+
+
+class RentalCreateFlowTests(TestCase):
+    def _aware(self, year, month, day, hour, minute=0):
+        return timezone.make_aware(datetime(year, month, day, hour, minute), timezone.get_current_timezone())
+
+    def setUp(self):
+        self.item = InventoryItem.objects.create(
+            kind='ski',
+            brand='Atomic',
+            model='Redster',
+            size='170',
+            status='available',
+            price_day=Decimal('1000.00'),
+            price_evening=Decimal('500.00'),
+        )
+
+    def _rental_create_payload(self, **overrides):
+        data = {
+            'customer_name': 'Иван Петров',
+            'customer_country': 'ru',
+            'customer_phone_code': '+7',
+            'customer_phone': '9991234567',
+            'customer_additional_info': 'Постоянный клиент',
+            'deposit_type': 'passport',
+            'start_at': '2026-02-24T10:30',
+            'items': [self.item.pk],
+        }
+        data.update(overrides)
+        return data
+
+    def test_create_rental_creates_customer_when_not_found(self):
+        response = self.client.post(reverse('rental_create'), data=self._rental_create_payload())
+
+        self.assertRedirects(response, reverse('rental_list'))
+        self.assertEqual(Customer.objects.count(), 1)
+        rental = Rental.objects.get()
+        customer = Customer.objects.get()
+        self.assertEqual(rental.customer_id, customer.id)
+        self.assertEqual(customer.phone_code, '+7')
+        self.assertEqual(customer.phone, '9991234567')
+
+    def test_create_rental_reuses_existing_customer_by_phone_code_and_phone(self):
+        existing = Customer.objects.create(
+            name='Старый клиент',
+            country='ru',
+            phone_code='+7',
+            phone='9991234567',
+            additional_info='existing',
+        )
+
+        response = self.client.post(
+            reverse('rental_create'),
+            data=self._rental_create_payload(customer_name='Другие данные', customer_additional_info='new info'),
+        )
+
+        self.assertRedirects(response, reverse('rental_list'))
+        self.assertEqual(Customer.objects.count(), 1)
+        rental = Rental.objects.get()
+        self.assertEqual(rental.customer_id, existing.id)
+
+    def test_rental_customer_lookup_returns_customer_data(self):
+        customer = Customer.objects.create(
+            name='Lookup User',
+            country='ru',
+            phone_code='+7',
+            phone='9991234567',
+            additional_info='note',
+        )
+
+        response = self.client.get(
+            reverse('rental_customer_lookup'),
+            {'phone_code': '+7', 'phone': '(999) 123-45-67'},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertTrue(payload['found'])
+        self.assertEqual(payload['customer']['id'], customer.id)
+        self.assertEqual(payload['customer']['name'], 'Lookup User')
+
+    def test_rental_customer_lookup_returns_not_found(self):
+        response = self.client.get(
+            reverse('rental_customer_lookup'),
+            {'phone_code': '+7', 'phone': '9990000000'},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {'found': False})
 
 
 class RentalListFilterTests(TestCase):

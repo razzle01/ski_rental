@@ -28,6 +28,9 @@
                 <p class="mb-2"><strong>Клиент:</strong> {{ rental.customer.name }}</p>
                 <p class="mb-2"><strong>Телефон:</strong> {{ rental.customer.full_phone|default:rental.customer.phone }}</p>
                 <p class="mb-2"><strong>Залог:</strong> {{ rental.get_deposit_type_display }}</p>
+                {% if rental.status == 'open' %}
+                    <p class="mb-2"><strong>Начало аренды:</strong> {{ rental.start_at|date:"d.m.Y H:i" }}</p>
+                {% endif %}
                 <p class="mb-0">
                     <strong>Статус:</strong>
                     {% if rental.status == 'open' %}
@@ -83,7 +86,10 @@
                 <div class="list-group list-group-flush">
                     {% for rental_item in rental_items %}
                         <div class="list-group-item px-0 d-flex justify-content-between align-items-center gap-3">
-                            <span>{{ rental_item.item.kind }} {{ rental_item.item.brand }} {{ rental_item.item.size }}</span>
+                            <span>
+                                {{ rental_item.item.kind }} {{ rental_item.item.brand }} {{ rental_item.item.model }} {{ rental_item.item.size }}
+                                <span class="text-muted">· {{ rental_item.item.price_day }} ₽/сутки</span>
+                            </span>
                             {% if rental_item.return_state == 'service' %}
                                 <span class="text-muted">В сервисе</span>
                             {% endif %}

@@ -4,14 +4,22 @@ from django.contrib import messages
 from django.conf import settings
 from django.db.models import Prefetch
 from django.core.exceptions import ValidationError
-from django.http import Http404
+from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_GET, require_POST
 
 from .models import Rental, RentalItem
 from .forms import RentalForm
-from .services import cancel_rental, close_rental, create_rental, mark_item_service
+from .services import (
+    cancel_rental,
+    close_rental,
+    create_rental_with_customer_data,
+    mark_item_service,
+    normalize_local_phone,
+    normalize_phone_code,
+    resolve_customer_by_phone,
+)
 from .selectors import get_filtered_rentals
 
 
@@ -39,8 +47,14 @@ def rental_create(request):
         form = RentalForm(request.POST)
         if form.is_valid():
             try:
-                create_rental(
-                    customer=form.cleaned_data['customer'],
+                create_rental_with_customer_data(
+                    customer_data={
+                        'name': form.cleaned_data['customer_name'],
+                        'country': form.cleaned_data['customer_country'],
+                        'phone_code': form.cleaned_data['customer_phone_code'],
+                        'phone': form.cleaned_data['customer_phone'],
+                        'additional_info': form.cleaned_data['customer_additional_info'],
+                    },
                     deposit_type=form.cleaned_data['deposit_type'],
                     start_at=form.cleaned_data['start_at'],
                     selected_items=form.cleaned_data['items'],
@@ -53,6 +67,34 @@ def rental_create(request):
         form = RentalForm()
 
     return render(request, 'rentals/create.html', {'form': form})
+
+
+@require_GET
+def rental_customer_lookup(request):
+    phone_code = normalize_phone_code(request.GET.get('phone_code'))
+    phone = normalize_local_phone(request.GET.get('phone'))
+    if not phone_code or not phone:
+        return JsonResponse({'found': False})
+
+    customer = resolve_customer_by_phone(phone_code, phone)
+    if customer is None:
+        return JsonResponse({'found': False})
+
+    return JsonResponse(
+        {
+            'found': True,
+            'customer': {
+                'id': customer.id,
+                'name': customer.name,
+                'country': customer.country,
+                'country_display': customer.get_country_display(),
+                'phone_code': customer.phone_code,
+                'phone': customer.phone,
+                'full_phone': customer.full_phone,
+                'additional_info': customer.additional_info or '',
+            },
+        }
+    )
 
 
 def rental_list(request):
