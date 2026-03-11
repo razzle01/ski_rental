@@ -11,7 +11,7 @@ from django.views.decorators.http import require_POST
 
 from .models import Rental, RentalItem
 from .forms import RentalForm
-from .services import close_rental, create_rental, mark_item_service
+from .services import cancel_rental, close_rental, create_rental, mark_item_service
 from .selectors import get_filtered_rentals
 
 
@@ -93,6 +93,16 @@ def rental_detail(request, pk):
             'breakdown': breakdown,
         },
     )
+
+
+@require_POST
+def rental_cancel(request, pk):
+    rental = get_object_or_404(Rental, pk=pk)
+    try:
+        cancel_rental(rental)
+    except ValidationError as exc:
+        messages.error(request, exc.message)
+    return redirect('rental_list')
 
 
 @require_POST

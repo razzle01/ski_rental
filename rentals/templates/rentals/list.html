@@ -19,8 +19,9 @@
                 <label class="form-label">Статус</label>
                 <select name="status" class="form-select">
                     <option value="">Все</option>
-                    <option value="open" {% if filters.status == 'open' %}selected{% endif %}>Открыта</option>
+                    <option value="open" {% if filters.status == 'open' %}selected{% endif %}>Активна</option>
                     <option value="closed" {% if filters.status == 'closed' %}selected{% endif %}>Закрыта</option>
+                    <option value="cancelled" {% if filters.status == 'cancelled' %}selected{% endif %}>Отменена</option>
                 </select>
             </div>
             <div class="col-md-2">
@@ -81,9 +82,19 @@
                         <td>{{ r.get_deposit_type_display }}</td>
                         <td>{{ r.start_at|date:"d.m.Y H:i" }}</td>
                         <td>{% if r.end_at %}{{ r.end_at|date:"d.m.Y H:i" }}{% else %}—{% endif %}</td>
-                        <td>{% if r.status == 'open' %}Открыта{% else %}Закрыта{% endif %}</td>
+                        <td>
+                            {% if r.status == 'open' %}
+                                Активна
+                            {% elif r.status == 'cancelled' %}
+                                Отменена
+                            {% else %}
+                                Закрыта
+                            {% endif %}
+                        </td>
                         <td>{% if r.total_price is not None %}{{ r.total_price }} ₽{% else %}—{% endif %}</td>
-                        <td><a class="btn btn-outline-primary btn-sm" href="{% url 'rental_detail' r.id %}?from=rentals">Открыть</a></td>
+                        <td>
+                            <a class="btn btn-outline-primary btn-sm" href="{% url 'rental_detail' r.id %}?from=rentals">Открыть</a>
+                        </td>
                     </tr>
                 {% empty %}
                     <tr>

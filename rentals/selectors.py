@@ -24,7 +24,7 @@ def get_filtered_rentals(params):
     queryset = Rental.objects.select_related('customer').order_by('-created_at')
 
     status = params.get('status')
-    if status in {'open', 'closed'}:
+    if status in {'open', 'closed', 'cancelled'}:
         queryset = queryset.filter(status=status)
 
     deposit_type = params.get('deposit_type')

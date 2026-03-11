@@ -14,6 +14,7 @@ class Rental(models.Model):
     STATUS_CHOICES = [
         ('open', 'Open'),
         ('closed', 'Closed'),
+        ('cancelled', 'Cancelled'),
     ]
 
     customer = models.ForeignKey(Customer, on_delete=models.CASCADE)

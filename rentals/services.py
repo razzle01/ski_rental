@@ -227,3 +227,25 @@ def close_rental(rental, *, end_at_override=None):
         InventoryItem.objects.filter(id__in=available_item_ids).update(status='available')
 
     return rental
+
+
+def cancel_rental(rental):
+    with transaction.atomic():
+        rental.refresh_from_db(fields=['status', 'end_at', 'total_price', 'breakdown'])
+
+        if rental.status == 'closed':
+            raise ValidationError('Нельзя отменить закрытую аренду.')
+
+        if rental.status == 'cancelled':
+            return rental
+
+        rental.status = 'cancelled'
+        rental.end_at = None
+        rental.total_price = None
+        rental.breakdown = None
+        rental.save(update_fields=['status', 'end_at', 'total_price', 'breakdown'])
+
+        available_item_ids = rental.rentalitem_set.filter(return_state='ok').values_list('item_id', flat=True)
+        InventoryItem.objects.filter(id__in=available_item_ids, status='rented').update(status='available')
+
+    return rental

@@ -11,6 +11,7 @@ from inventory.models import InventoryItem
 from rentals.forms import RentalForm
 from rentals.models import Rental, RentalItem
 from rentals.services import (
+    cancel_rental,
     calculate_charge_breakdown,
     calculate_total_price,
     close_rental,
@@ -34,6 +35,15 @@ class RentalFormValidationTests(TestCase):
             status='available',
             price_day=Decimal('1000.00'),
             price_evening=Decimal('700.00'),
+        )
+        self.written_off_item = InventoryItem.objects.create(
+            kind='boots',
+            brand='Nordica',
+            model='HF',
+            size='42',
+            status='written_off',
+            price_day=Decimal('900.00'),
+            price_evening=Decimal('600.00'),
         )
 
     @patch('rentals.services.timezone.now')
@@ -97,6 +107,11 @@ class RentalFormValidationTests(TestCase):
         )
 
         self.assertTrue(form.is_valid())
+
+    def test_written_off_item_is_not_available_in_rental_form(self):
+        form = RentalForm()
+        self.assertIn(self.item, form.fields['items'].queryset)
+        self.assertNotIn(self.written_off_item, form.fields['items'].queryset)
 
 
 class PricingServiceTests(TestCase):
@@ -263,6 +278,45 @@ class PricingServiceTests(TestCase):
         self.assertEqual(self.item1.status, 'service')
         self.assertEqual(self.item2.status, 'available')
 
+    def test_cancel_rental_sets_cancelled_and_releases_only_ok_items(self):
+        rental = Rental.objects.create(
+            customer=self.customer,
+            deposit_type='passport',
+            start_at=self._aware(2026, 2, 24, 10, 0),
+            status='open',
+        )
+        RentalItem.objects.create(rental=rental, item=self.item1, return_state='service')
+        RentalItem.objects.create(rental=rental, item=self.item2, return_state='ok')
+
+        self.item1.status = 'service'
+        self.item1.save(update_fields=['status'])
+
+        cancel_rental(rental)
+
+        rental.refresh_from_db()
+        self.item1.refresh_from_db()
+        self.item2.refresh_from_db()
+
+        self.assertEqual(rental.status, 'cancelled')
+        self.assertIsNone(rental.end_at)
+        self.assertIsNone(rental.total_price)
+        self.assertIsNone(rental.breakdown)
+        self.assertEqual(self.item1.status, 'service')
+        self.assertEqual(self.item2.status, 'available')
+
+    def test_cancel_rental_rejects_closed_rental(self):
+        rental = Rental.objects.create(
+            customer=self.customer,
+            deposit_type='passport',
+            start_at=self._aware(2026, 2, 24, 10, 0),
+            end_at=self._aware(2026, 2, 24, 12, 0),
+            status='closed',
+            total_price=Decimal('1000.00'),
+        )
+
+        with self.assertRaisesMessage(ValidationError, 'Нельзя отменить закрытую аренду.'):
+            cancel_rental(rental)
+
 
 class RentalCloseViewTests(TestCase):
     def _aware(self, year, month, day, hour, minute=0):
@@ -316,6 +370,28 @@ class RentalCloseViewTests(TestCase):
         rental_item = RentalItem.objects.get(rental=self.rental, item=self.item)
         self.assertEqual(rental_item.return_state, 'service')
 
+    def test_cancel_view_redirects_to_list_and_cancels_rental(self):
+        response = self.client.post(reverse('rental_cancel', args=[self.rental.pk]))
+
+        self.assertRedirects(response, reverse('rental_list'))
+        self.rental.refresh_from_db()
+        self.item.refresh_from_db()
+        self.assertEqual(self.rental.status, 'cancelled')
+        self.assertEqual(self.item.status, 'available')
+
+    def test_cancel_view_shows_error_for_closed_rental(self):
+        self.rental.status = 'closed'
+        self.rental.end_at = self._aware(2026, 2, 24, 12, 0)
+        self.rental.total_price = Decimal('1000.00')
+        self.rental.save(update_fields=['status', 'end_at', 'total_price'])
+
+        response = self.client.post(reverse('rental_cancel', args=[self.rental.pk]), follow=True)
+
+        self.rental.refresh_from_db()
+        self.assertEqual(self.rental.status, 'closed')
+        messages = list(response.context['messages'])
+        self.assertTrue(any('Нельзя отменить закрытую аренду.' in str(message) for message in messages))
+
     @override_settings(DEBUG=True)
     def test_close_debug_view_closes_with_custom_end_time(self):
         response = self.client.post(
@@ -349,3 +425,37 @@ class RentalCloseViewTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 404)
+
+
+class RentalListFilterTests(TestCase):
+    def _aware(self, year, month, day, hour, minute=0):
+        return timezone.make_aware(datetime(year, month, day, hour, minute), timezone.get_current_timezone())
+
+    def setUp(self):
+        self.customer = Customer.objects.create(name='List User', country='ru', phone_code='+7', phone='9991234567')
+        self.open_rental = Rental.objects.create(
+            customer=self.customer,
+            deposit_type='passport',
+            start_at=self._aware(2026, 2, 24, 9, 0),
+            status='open',
+        )
+        self.closed_rental = Rental.objects.create(
+            customer=self.customer,
+            deposit_type='passport',
+            start_at=self._aware(2026, 2, 23, 9, 0),
+            end_at=self._aware(2026, 2, 23, 12, 0),
+            status='closed',
+            total_price=Decimal('1000.00'),
+        )
+        self.cancelled_rental = Rental.objects.create(
+            customer=self.customer,
+            deposit_type='passport',
+            start_at=self._aware(2026, 2, 22, 9, 0),
+            status='cancelled',
+        )
+
+    def test_status_filter_cancelled_returns_only_cancelled(self):
+        response = self.client.get(reverse('rental_list'), {'status': 'cancelled'})
+
+        rentals = list(response.context['rentals'])
+        self.assertEqual(rentals, [self.cancelled_rental])
