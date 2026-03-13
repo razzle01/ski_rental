@@ -48,6 +48,23 @@ class CustomerForm(forms.ModelForm):
 
         return digits
 
+    def clean(self):
+        cleaned_data = super().clean()
+        country = cleaned_data.get('country')
+        phone = cleaned_data.get('phone')
+        if not country or not phone:
+            return cleaned_data
+
+        phone_code = COUNTRY_PHONE_RULES[country]['code']
+        duplicate_qs = Customer.objects.filter(phone_code=phone_code, phone=phone)
+        if self.instance.pk:
+            duplicate_qs = duplicate_qs.exclude(pk=self.instance.pk)
+
+        if duplicate_qs.exists():
+            self.add_error('phone', 'Клиент с таким номером уже существует.')
+
+        return cleaned_data
+
     def save(self, commit=True):
         customer = super().save(commit=False)
         rules = COUNTRY_PHONE_RULES[customer.country]

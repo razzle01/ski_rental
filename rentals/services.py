@@ -6,6 +6,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
 
+from customers.constants import COUNTRY_PHONE_RULES
 from customers.models import Customer
 from inventory.models import InventoryItem
 
@@ -50,6 +51,13 @@ def normalize_phone_code(value):
 
 def normalize_local_phone(value):
     return re.sub(r'\D', '', value or '')
+
+
+def resolve_country_by_phone_code(phone_code):
+    for country, rules in COUNTRY_PHONE_RULES.items():
+        if rules['code'] == phone_code:
+            return country
+    raise ValidationError('Некорректный код страны.')
 
 
 def validate_working_time(dt):
@@ -194,9 +202,10 @@ def create_rental_with_customer_data(*, customer_data, deposit_type, start_at, s
             customer_data['phone'],
         )
         if customer is None:
+            country = resolve_country_by_phone_code(customer_data['phone_code'])
             customer = Customer.objects.create(
                 name=customer_data['name'],
-                country=customer_data['country'],
+                country=country,
                 phone_code=customer_data['phone_code'],
                 phone=customer_data['phone'],
                 additional_info=customer_data.get('additional_info', ''),

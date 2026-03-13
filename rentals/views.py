@@ -52,7 +52,6 @@ def rental_create(request):
                 create_rental_with_customer_data(
                     customer_data={
                         'name': form.cleaned_data['customer_name'],
-                        'country': form.cleaned_data['customer_country'],
                         'phone_code': form.cleaned_data['customer_phone_code'],
                         'phone': form.cleaned_data['customer_phone'],
                         'additional_info': form.cleaned_data['customer_additional_info'],

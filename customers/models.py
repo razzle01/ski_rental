@@ -11,6 +11,11 @@ class Customer(models.Model):
     additional_info = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=['phone_code', 'phone'], name='unique_customer_phone_identity'),
+        ]
+
     def __str__(self):
         return self.name
 

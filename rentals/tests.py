@@ -50,7 +50,6 @@ class RentalFormValidationTests(TestCase):
     def _base_form_data(self):
         return {
             'customer_name': 'Иван',
-            'customer_country': 'ru',
             'customer_phone_code': '+7',
             'customer_phone': '9991234567',
             'customer_additional_info': '',
@@ -110,16 +109,22 @@ class RentalFormValidationTests(TestCase):
     def test_customer_fields_are_required(self):
         data = self._base_form_data()
         data['customer_name'] = ''
-        data['customer_country'] = ''
         data['customer_phone_code'] = ''
         data['customer_phone'] = ''
         form = RentalForm(data=data)
 
         self.assertFalse(form.is_valid())
         self.assertIn('customer_name', form.errors)
-        self.assertIn('customer_country', form.errors)
         self.assertIn('customer_phone_code', form.errors)
         self.assertIn('customer_phone', form.errors)
+
+    def test_customer_phone_code_must_be_from_dropdown(self):
+        data = self._base_form_data()
+        data['customer_phone_code'] = '+999'
+        form = RentalForm(data=data)
+
+        self.assertFalse(form.is_valid())
+        self.assertIn('customer_phone_code', form.errors)
 
 
 class PricingServiceTests(TestCase):
@@ -671,7 +676,6 @@ class RentalCreateFlowTests(TestCase):
     def _rental_create_payload(self, **overrides):
         data = {
             'customer_name': 'Иван Петров',
-            'customer_country': 'ru',
             'customer_phone_code': '+7',
             'customer_phone': '9991234567',
             'customer_additional_info': 'Постоянный клиент',
@@ -692,6 +696,7 @@ class RentalCreateFlowTests(TestCase):
         self.assertEqual(rental.customer_id, customer.id)
         self.assertEqual(customer.phone_code, '+7')
         self.assertEqual(customer.phone, '9991234567')
+        self.assertEqual(customer.country, 'ru')
 
     def test_create_rental_reuses_existing_customer_by_phone_code_and_phone(self):
         existing = Customer.objects.create(
@@ -711,6 +716,17 @@ class RentalCreateFlowTests(TestCase):
         self.assertEqual(Customer.objects.count(), 1)
         rental = Rental.objects.get()
         self.assertEqual(rental.customer_id, existing.id)
+
+    def test_create_rental_derives_country_from_phone_code(self):
+        response = self.client.post(
+            reverse('rental_create'),
+            data=self._rental_create_payload(customer_phone_code='+49', customer_phone='12345678901'),
+        )
+
+        self.assertRedirects(response, reverse('rental_list'))
+        customer = Customer.objects.get()
+        self.assertEqual(customer.phone_code, '+49')
+        self.assertEqual(customer.country, 'de')
 
     def test_rental_customer_lookup_returns_customer_data(self):
         customer = Customer.objects.create(

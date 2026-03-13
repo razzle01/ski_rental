@@ -11,7 +11,6 @@
             <div class="card-body">
                 <form method="post">
                     {% csrf_token %}
-                    {{ form.use_existing_customer }}
 
                     {% if form.non_field_errors %}
                         <div class="alert alert-danger">{{ form.non_field_errors }}</div>
@@ -23,11 +22,6 @@
                             <label class="form-label" for="{{ form.customer_name.id_for_label }}">Имя</label>
                             {{ form.customer_name }}
                             {% if form.customer_name.errors %}<div class="text-danger small mt-1">{{ form.customer_name.errors|join:", " }}</div>{% endif %}
-                        </div>
-                        <div class="col-md-6">
-                            <label class="form-label" for="{{ form.customer_country.id_for_label }}">Страна</label>
-                            {{ form.customer_country }}
-                            {% if form.customer_country.errors %}<div class="text-danger small mt-1">{{ form.customer_country.errors|join:", " }}</div>{% endif %}
                         </div>
                         <div class="col-md-4">
                             <label class="form-label" for="{{ form.customer_phone_code.id_for_label }}">Код страны</label>
@@ -41,8 +35,7 @@
                         </div>
                         <div class="col-12">
                             <div id="existing-customer-hint" class="alert alert-info d-none mb-0">
-                                <div id="existing-customer-text" class="mb-2"></div>
-                                <button type="button" id="use-existing-customer-btn" class="btn btn-sm btn-primary">Использовать найденного клиента</button>
+                                <div id="existing-customer-text" class="mb-0"></div>
                             </div>
                         </div>
                         <div class="col-12">
@@ -89,31 +82,18 @@
 (() => {
     const phoneCodeInput = document.getElementById('{{ form.customer_phone_code.id_for_label }}');
     const phoneInput = document.getElementById('{{ form.customer_phone.id_for_label }}');
-    const nameInput = document.getElementById('{{ form.customer_name.id_for_label }}');
-    const countryInput = document.getElementById('{{ form.customer_country.id_for_label }}');
-    const additionalInfoInput = document.getElementById('{{ form.customer_additional_info.id_for_label }}');
-    const useExistingInput = document.getElementById('{{ form.use_existing_customer.id_for_label }}');
     const hint = document.getElementById('existing-customer-hint');
     const hintText = document.getElementById('existing-customer-text');
-    const useBtn = document.getElementById('use-existing-customer-btn');
 
-    if (!phoneCodeInput || !phoneInput || !hint || !hintText || !useBtn) {
+    if (!phoneCodeInput || !phoneInput || !hint || !hintText) {
         return;
     }
 
     let lookupTimer = null;
-    let foundCustomer = null;
 
     const hideHint = () => {
         hint.classList.add('d-none');
         hintText.textContent = '';
-        foundCustomer = null;
-    };
-
-    const resetUseExisting = () => {
-        if (useExistingInput) {
-            useExistingInput.value = '';
-        }
     };
 
     const runLookup = () => {
@@ -132,8 +112,7 @@
                     hideHint();
                     return;
                 }
-                foundCustomer = data.customer;
-                hintText.textContent = `Найден существующий клиент: ${data.customer.name}, ${data.customer.full_phone}, ${data.customer.country_display}.`;
+                hintText.textContent = 'Клиент с этим номером уже существует. Аренда будет автоматически привязана к существующему клиенту.';
                 hint.classList.remove('d-none');
             })
             .catch(() => {
@@ -142,39 +121,15 @@
     };
 
     const scheduleLookup = () => {
-        resetUseExisting();
         if (lookupTimer) {
             clearTimeout(lookupTimer);
         }
         lookupTimer = setTimeout(runLookup, 250);
     };
 
+    phoneCodeInput.addEventListener('change', scheduleLookup);
     phoneCodeInput.addEventListener('input', scheduleLookup);
     phoneInput.addEventListener('input', scheduleLookup);
-
-    useBtn.addEventListener('click', () => {
-        if (!foundCustomer) {
-            return;
-        }
-        if (nameInput) {
-            nameInput.value = foundCustomer.name || '';
-        }
-        if (countryInput) {
-            countryInput.value = foundCustomer.country || '';
-        }
-        if (phoneCodeInput) {
-            phoneCodeInput.value = foundCustomer.phone_code || '';
-        }
-        if (phoneInput) {
-            phoneInput.value = foundCustomer.phone || '';
-        }
-        if (additionalInfoInput) {
-            additionalInfoInput.value = foundCustomer.additional_info || '';
-        }
-        if (useExistingInput) {
-            useExistingInput.value = '1';
-        }
-    });
 })();
 </script>
 {% endblock %}

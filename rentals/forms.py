@@ -1,11 +1,31 @@
 from django import forms
 
-from customers.models import Customer
 from customers.constants import COUNTRY_PHONE_RULES
 from inventory.models import InventoryItem
 
 from .models import Rental
 from .services import normalize_local_phone, normalize_phone_code, validate_rental_start
+
+
+def _phone_code_options():
+    grouped = {}
+    for _, rules in COUNTRY_PHONE_RULES.items():
+        code = rules['code']
+        if code not in grouped:
+            grouped[code] = {'labels': [], 'lengths': set()}
+        grouped[code]['labels'].append(rules['label'])
+        grouped[code]['lengths'].add(rules['local_digits'])
+
+    choices = [('', '— выберите код страны —')]
+    lengths = {}
+    for code, data in grouped.items():
+        labels = ' / '.join(dict.fromkeys(data['labels']))
+        choices.append((code, f'{labels} ({code})'))
+        lengths[code] = data['lengths']
+    return choices, lengths
+
+
+PHONE_CODE_CHOICES, PHONE_CODE_LENGTHS = _phone_code_options()
 
 
 class RentalForm(forms.ModelForm):
@@ -15,16 +35,10 @@ class RentalForm(forms.ModelForm):
         widget=forms.TextInput(attrs={'class': 'form-control'}),
         error_messages={'required': 'Введите имя клиента.'},
     )
-    customer_country = forms.ChoiceField(
-        choices=[('', '— выберите страну —'), *Customer._meta.get_field('country').choices],
+    customer_phone_code = forms.ChoiceField(
         required=True,
-        error_messages={'required': 'Выберите страну.'},
+        choices=PHONE_CODE_CHOICES,
         widget=forms.Select(attrs={'class': 'form-select'}),
-    )
-    customer_phone_code = forms.CharField(
-        required=True,
-        max_length=5,
-        widget=forms.TextInput(attrs={'class': 'form-control', 'placeholder': '+7'}),
         error_messages={'required': 'Введите код страны.'},
     )
     customer_phone = forms.CharField(
@@ -37,12 +51,6 @@ class RentalForm(forms.ModelForm):
         required=False,
         widget=forms.Textarea(attrs={'class': 'form-control', 'rows': 3}),
     )
-    use_existing_customer = forms.CharField(
-        required=False,
-        initial='',
-        widget=forms.HiddenInput(),
-    )
-
     deposit_type = forms.ChoiceField(
         choices=[('', '— выберите залог —'), *Rental.DEPOSIT_TYPE_CHOICES],
         required=True,
@@ -78,12 +86,6 @@ class RentalForm(forms.ModelForm):
             raise forms.ValidationError('Введите имя клиента.')
         return value
 
-    def clean_customer_country(self):
-        value = self.cleaned_data.get('customer_country')
-        if not value:
-            raise forms.ValidationError('Выберите страну.')
-        return value
-
     def clean_customer_phone_code(self):
         value = normalize_phone_code(self.cleaned_data.get('customer_phone_code'))
         if not value:
@@ -98,18 +100,21 @@ class RentalForm(forms.ModelForm):
 
     def clean(self):
         cleaned_data = super().clean()
-        country = cleaned_data.get('customer_country')
+        phone_code = cleaned_data.get('customer_phone_code')
         phone = cleaned_data.get('customer_phone')
 
-        if not country or not phone:
+        if not phone_code or not phone:
             return cleaned_data
 
-        rules = COUNTRY_PHONE_RULES.get(country)
-        if rules and len(phone) != rules['local_digits']:
-            self.add_error(
-                'customer_phone',
-                f'Для выбранной страны номер должен содержать {rules["local_digits"]} цифр.',
-            )
+        required_lengths = PHONE_CODE_LENGTHS.get(phone_code, set())
+        if required_lengths and len(phone) not in required_lengths:
+            if len(required_lengths) == 1:
+                only_length = next(iter(required_lengths))
+                message = f'Для выбранного кода номер должен содержать {only_length} цифр.'
+            else:
+                lengths_label = ', '.join(str(value) for value in sorted(required_lengths))
+                message = f'Для выбранного кода номер должен содержать одно из значений: {lengths_label} цифр.'
+            self.add_error('customer_phone', message)
         return cleaned_data
 
 
