@@ -80,20 +80,40 @@
 </div>
 <script>
 (() => {
+    const nameInput = document.getElementById('{{ form.customer_name.id_for_label }}');
     const phoneCodeInput = document.getElementById('{{ form.customer_phone_code.id_for_label }}');
     const phoneInput = document.getElementById('{{ form.customer_phone.id_for_label }}');
     const hint = document.getElementById('existing-customer-hint');
     const hintText = document.getElementById('existing-customer-text');
 
-    if (!phoneCodeInput || !phoneInput || !hint || !hintText) {
+    if (!nameInput || !phoneCodeInput || !phoneInput || !hint || !hintText) {
         return;
     }
 
     let lookupTimer = null;
+    let lockedMatchedName = '';
 
-    const hideHint = () => {
+    const unlockNameField = () => {
+        if (lockedMatchedName && nameInput.value.trim() === lockedMatchedName) {
+            nameInput.value = '';
+        }
+        nameInput.readOnly = false;
+        lockedMatchedName = '';
+    };
+
+    const hideHint = ({ unlockName } = { unlockName: true }) => {
         hint.classList.add('d-none');
         hintText.textContent = '';
+        if (unlockName) {
+            unlockNameField();
+        }
+    };
+
+    const lockNameFieldWithMatchedCustomer = (customer) => {
+        const matchedName = (customer.name || '').trim();
+        nameInput.value = matchedName;
+        nameInput.readOnly = true;
+        lockedMatchedName = matchedName;
     };
 
     const runLookup = () => {
@@ -112,7 +132,8 @@
                     hideHint();
                     return;
                 }
-                hintText.textContent = 'Клиент с этим номером уже существует. Аренда будет автоматически привязана к существующему клиенту.';
+                lockNameFieldWithMatchedCustomer(data.customer);
+                hintText.textContent = 'Найден существующий клиент. Имя заполнено автоматически, аренда будет привязана к этому клиенту.';
                 hint.classList.remove('d-none');
             })
             .catch(() => {
@@ -130,6 +151,10 @@
     phoneCodeInput.addEventListener('change', scheduleLookup);
     phoneCodeInput.addEventListener('input', scheduleLookup);
     phoneInput.addEventListener('input', scheduleLookup);
+
+    if (phoneCodeInput.value.trim() && phoneInput.value.trim()) {
+        runLookup();
+    }
 })();
 </script>
 {% endblock %}
