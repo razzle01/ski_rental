@@ -80,40 +80,84 @@
 </div>
 <script>
 (() => {
-    const nameInput = document.getElementById('{{ form.customer_name.id_for_label }}');
     const phoneCodeInput = document.getElementById('{{ form.customer_phone_code.id_for_label }}');
     const phoneInput = document.getElementById('{{ form.customer_phone.id_for_label }}');
     const hint = document.getElementById('existing-customer-hint');
     const hintText = document.getElementById('existing-customer-text');
+    const customerFieldNodes = document.querySelectorAll('[data-customer-field]');
 
-    if (!nameInput || !phoneCodeInput || !phoneInput || !hint || !hintText) {
+    if (!phoneCodeInput || !phoneInput || !hint || !hintText) {
         return;
     }
 
     let lookupTimer = null;
-    let lockedMatchedName = '';
+    const fieldState = {};
+    const customerFields = {};
 
-    const unlockNameField = () => {
-        if (lockedMatchedName && nameInput.value.trim() === lockedMatchedName) {
-            nameInput.value = '';
+    customerFieldNodes.forEach((node) => {
+        const key = node.dataset.customerField;
+        if (!key) {
+            return;
         }
-        nameInput.readOnly = false;
-        lockedMatchedName = '';
+        customerFields[key] = node;
+        fieldState[key] = {
+            autoValue: '',
+            locked: false,
+        };
+    });
+
+    const lockField = (node) => {
+        if (node.tagName === 'SELECT') {
+            node.disabled = true;
+        } else {
+            node.readOnly = true;
+        }
+    };
+
+    const unlockField = (node) => {
+        if (node.tagName === 'SELECT') {
+            node.disabled = false;
+        } else {
+            node.readOnly = false;
+        }
+    };
+
+    const unlockCustomerFields = () => {
+        Object.entries(customerFields).forEach(([key, node]) => {
+            const state = fieldState[key];
+            if (state.locked && node.value.trim() === state.autoValue) {
+                node.value = '';
+            }
+            unlockField(node);
+            state.locked = false;
+            state.autoValue = '';
+        });
     };
 
     const hideHint = ({ unlockName } = { unlockName: true }) => {
         hint.classList.add('d-none');
         hintText.textContent = '';
         if (unlockName) {
-            unlockNameField();
+            unlockCustomerFields();
         }
     };
 
-    const lockNameFieldWithMatchedCustomer = (customer) => {
-        const matchedName = (customer.name || '').trim();
-        nameInput.value = matchedName;
-        nameInput.readOnly = true;
-        lockedMatchedName = matchedName;
+    const applyMatchedCustomerFields = (customer) => {
+        const incomingFields = customer.customer_fields || {};
+        Object.entries(customerFields).forEach(([key, node]) => {
+            const value = (incomingFields[key] || '').trim();
+            node.value = value;
+
+            if (value) {
+                lockField(node);
+                fieldState[key].locked = true;
+                fieldState[key].autoValue = value;
+            } else {
+                unlockField(node);
+                fieldState[key].locked = false;
+                fieldState[key].autoValue = '';
+            }
+        });
     };
 
     const runLookup = () => {
@@ -132,8 +176,8 @@
                     hideHint();
                     return;
                 }
-                lockNameFieldWithMatchedCustomer(data.customer);
-                hintText.textContent = 'Найден существующий клиент. Имя заполнено автоматически, аренда будет привязана к этому клиенту.';
+                applyMatchedCustomerFields(data.customer);
+                hintText.textContent = 'Existing customer found and selected automatically.';
                 hint.classList.remove('d-none');
             })
             .catch(() => {

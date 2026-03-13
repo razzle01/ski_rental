@@ -22,6 +22,7 @@ FIRST_DAY_LIMIT = BASE_PERIOD + GRACE_PERIOD
 REGULAR_EXTENSION = timedelta(hours=24)
 START_AT_TOLERANCE = timedelta(minutes=1)
 ZERO_DECIMAL = Decimal('0.00')
+CUSTOMER_SYNC_FIELDS = ('name', 'additional_info')
 
 
 def _to_local(dt):
@@ -58,6 +59,37 @@ def resolve_country_by_phone_code(phone_code):
         if rules['code'] == phone_code:
             return country
     raise ValidationError('Некорректный код страны.')
+
+
+def _is_blank(value):
+    if value is None:
+        return True
+    if isinstance(value, str):
+        return not value.strip()
+    return False
+
+
+def get_customer_sync_payload(customer):
+    payload = {}
+    for field in CUSTOMER_SYNC_FIELDS:
+        value = getattr(customer, field, '')
+        payload[field] = value or ''
+    return payload
+
+
+def enrich_customer_empty_fields(customer, customer_data):
+    update_fields = []
+    for field in CUSTOMER_SYNC_FIELDS:
+        current_value = getattr(customer, field, '')
+        incoming_value = customer_data.get(field, '')
+        if _is_blank(current_value) and not _is_blank(incoming_value):
+            setattr(customer, field, incoming_value)
+            update_fields.append(field)
+
+    if update_fields:
+        customer.save(update_fields=update_fields)
+
+    return customer
 
 
 def validate_working_time(dt):
@@ -210,6 +242,8 @@ def create_rental_with_customer_data(*, customer_data, deposit_type, start_at, s
                 phone=customer_data['phone'],
                 additional_info=customer_data.get('additional_info', ''),
             )
+        else:
+            enrich_customer_empty_fields(customer, customer_data)
         rental = _create_rental_for_customer(customer, deposit_type, start_at, selected_items)
 
     return rental

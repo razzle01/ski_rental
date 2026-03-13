@@ -32,7 +32,7 @@ class RentalForm(forms.ModelForm):
     customer_name = forms.CharField(
         max_length=255,
         required=True,
-        widget=forms.TextInput(attrs={'class': 'form-control'}),
+        widget=forms.TextInput(attrs={'class': 'form-control', 'data-customer-field': 'name'}),
         error_messages={'required': 'Введите имя клиента.'},
     )
     customer_phone_code = forms.ChoiceField(
@@ -49,7 +49,7 @@ class RentalForm(forms.ModelForm):
     )
     customer_additional_info = forms.CharField(
         required=False,
-        widget=forms.Textarea(attrs={'class': 'form-control', 'rows': 3}),
+        widget=forms.Textarea(attrs={'class': 'form-control', 'rows': 3, 'data-customer-field': 'additional_info'}),
     )
     deposit_type = forms.ChoiceField(
         choices=[('', '— выберите залог —'), *Rental.DEPOSIT_TYPE_CHOICES],

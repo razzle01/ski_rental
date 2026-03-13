@@ -717,6 +717,50 @@ class RentalCreateFlowTests(TestCase):
         rental = Rental.objects.get()
         self.assertEqual(rental.customer_id, existing.id)
 
+    def test_create_rental_enriches_empty_fields_for_matched_customer(self):
+        existing = Customer.objects.create(
+            name='',
+            country='ru',
+            phone_code='+7',
+            phone='9991234567',
+            additional_info='',
+        )
+
+        response = self.client.post(
+            reverse('rental_create'),
+            data=self._rental_create_payload(
+                customer_name='Иван Петров',
+                customer_additional_info='Prefers longer skis',
+            ),
+        )
+
+        self.assertRedirects(response, reverse('rental_list'))
+        existing.refresh_from_db()
+        self.assertEqual(existing.name, 'Иван Петров')
+        self.assertEqual(existing.additional_info, 'Prefers longer skis')
+
+    def test_create_rental_does_not_overwrite_non_empty_fields_for_matched_customer(self):
+        existing = Customer.objects.create(
+            name='Ivan Petrov',
+            country='ru',
+            phone_code='+7',
+            phone='9991234567',
+            additional_info='Regular customer',
+        )
+
+        response = self.client.post(
+            reverse('rental_create'),
+            data=self._rental_create_payload(
+                customer_name='Ivan P.',
+                customer_additional_info='Changed note',
+            ),
+        )
+
+        self.assertRedirects(response, reverse('rental_list'))
+        existing.refresh_from_db()
+        self.assertEqual(existing.name, 'Ivan Petrov')
+        self.assertEqual(existing.additional_info, 'Regular customer')
+
     def test_create_rental_derives_country_from_phone_code(self):
         response = self.client.post(
             reverse('rental_create'),
@@ -747,6 +791,10 @@ class RentalCreateFlowTests(TestCase):
         self.assertTrue(payload['found'])
         self.assertEqual(payload['customer']['id'], customer.id)
         self.assertEqual(payload['customer']['name'], 'Lookup User')
+        self.assertEqual(
+            payload['customer']['customer_fields'],
+            {'name': 'Lookup User', 'additional_info': 'note'},
+        )
 
     def test_rental_customer_lookup_returns_not_found(self):
         response = self.client.get(

@@ -20,6 +20,7 @@ from .services import (
     normalize_phone_code,
     remove_item_from_open_rental,
     resolve_customer_by_phone,
+    get_customer_sync_payload,
     update_open_rental,
 )
 from .selectors import get_filtered_rentals
@@ -93,6 +94,7 @@ def rental_customer_lookup(request):
                 'phone': customer.phone,
                 'full_phone': customer.full_phone,
                 'additional_info': customer.additional_info or '',
+                'customer_fields': get_customer_sync_payload(customer),
             },
         }
     )
