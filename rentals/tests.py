@@ -603,7 +603,7 @@ class RentalEditViewTests(TestCase):
         self.assertEqual(self.rental.deposit_type, 'driver_license')
         self.assertEqual(self.rental.start_at, self._aware(2026, 2, 24, 11, 30))
 
-    def test_list_and_detail_show_edit_button_only_for_open_rentals(self):
+    def test_detail_shows_edit_button_only_for_open_rentals_and_list_hides_it(self):
         closed_rental = Rental.objects.create(
             customer=self.customer,
             deposit_type='passport',
@@ -612,7 +612,7 @@ class RentalEditViewTests(TestCase):
         )
 
         list_response = self.client.get(reverse('rental_list'))
-        self.assertContains(list_response, reverse('rental_edit', args=[self.rental.pk]))
+        self.assertNotContains(list_response, reverse('rental_edit', args=[self.rental.pk]))
         self.assertNotContains(list_response, reverse('rental_edit', args=[closed_rental.pk]))
 
         open_detail = self.client.get(reverse('rental_detail', args=[self.rental.pk]))
