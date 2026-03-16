@@ -35,7 +35,6 @@ class RentalFormValidationTests(TestCase):
             size='170',
             status='available',
             price_day=Decimal('1000.00'),
-            price_evening=Decimal('700.00'),
         )
         self.written_off_item = InventoryItem.objects.create(
             kind='boots',
@@ -44,7 +43,6 @@ class RentalFormValidationTests(TestCase):
             size='42',
             status='written_off',
             price_day=Decimal('900.00'),
-            price_evening=Decimal('600.00'),
         )
 
     def _base_form_data(self):
@@ -140,7 +138,6 @@ class PricingServiceTests(TestCase):
             size='170',
             status='rented',
             price_day=Decimal('1000.00'),
-            price_evening=Decimal('600.00'),
         )
         self.item2 = InventoryItem.objects.create(
             kind='boots',
@@ -149,7 +146,6 @@ class PricingServiceTests(TestCase):
             size='42',
             status='rented',
             price_day=Decimal('500.00'),
-            price_evening=Decimal('400.00'),
         )
 
     def test_validate_working_time_rejects_23_00(self):
@@ -388,7 +384,6 @@ class PricingServiceTests(TestCase):
             size='L',
             status='rented',
             price_day=Decimal('300.00'),
-            price_evening=Decimal('200.00'),
         )
         RentalItem.objects.create(rental=rental, item=self.item1)
         RentalItem.objects.create(rental=rental, item=item3)
@@ -428,7 +423,6 @@ class RentalCloseViewTests(TestCase):
             size='170',
             status='rented',
             price_day=Decimal('1000.00'),
-            price_evening=Decimal('500.00'),
         )
         self.rental = Rental.objects.create(
             customer=self.customer,
@@ -548,7 +542,6 @@ class RentalEditViewTests(TestCase):
             size='165',
             status='rented',
             price_day=Decimal('1200.00'),
-            price_evening=Decimal('700.00'),
         )
         self.item2 = InventoryItem.objects.create(
             kind='boots',
@@ -557,7 +550,6 @@ class RentalEditViewTests(TestCase):
             size='42',
             status='rented',
             price_day=Decimal('600.00'),
-            price_evening=Decimal('350.00'),
         )
         self.rental = Rental.objects.create(
             customer=self.customer,
@@ -670,7 +662,6 @@ class RentalCreateFlowTests(TestCase):
             size='170',
             status='available',
             price_day=Decimal('1000.00'),
-            price_evening=Decimal('500.00'),
         )
 
     def _rental_create_payload(self, **overrides):

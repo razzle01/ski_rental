@@ -5,4 +5,4 @@ from .models import InventoryItem
 
 @admin.register(InventoryItem)
 class InventoryItemAdmin(admin.ModelAdmin):
-    list_display = ('id', 'kind', 'brand', 'size', 'status', 'price_day', 'price_evening')
+    list_display = ('id', 'kind', 'brand', 'size', 'status', 'price_day')
