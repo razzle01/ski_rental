@@ -67,6 +67,11 @@ def inventory_detail(request, pk):
     )
 
 
+def inventory_scan_lookup(request, token):
+    item = get_object_or_404(InventoryItem, qr_token=token)
+    return redirect('inventory_detail', pk=item.pk)
+
+
 @require_POST
 def inventory_to_service(request, pk):
     try:

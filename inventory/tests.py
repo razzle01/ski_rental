@@ -83,6 +83,35 @@ class InventoryQrTokenTests(TestCase):
         self.assertTrue(qr_data_uri.startswith('data:image/png;base64,'))
 
 
+class InventoryQrLookupTests(TestCase):
+    def test_scan_lookup_redirects_to_inventory_detail_for_valid_token(self):
+        item = InventoryItem.objects.create(
+            kind='ski',
+            brand='Atomic',
+            model='Redster',
+            size='170',
+            status='available',
+            price_day=100,
+        )
+
+        response = self.client.get(reverse('inventory_scan_lookup', kwargs={'token': item.qr_token}))
+
+        self.assertEqual(response.status_code, 302)
+        self.assertRedirects(response, reverse('inventory_detail', args=[item.id]), fetch_redirect_response=False)
+
+    def test_scan_lookup_returns_404_for_unknown_token(self):
+        missing_token = uuid.uuid4()
+
+        response = self.client.get(reverse('inventory_scan_lookup', kwargs={'token': missing_token}))
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_scan_lookup_returns_404_for_invalid_token_format(self):
+        response = self.client.get('/inventory/scan/not-a-uuid/')
+
+        self.assertEqual(response.status_code, 404)
+
+
 class InventoryStatusChangeTests(TestCase):
     def test_available_to_service(self):
         item = InventoryItem.objects.create(
