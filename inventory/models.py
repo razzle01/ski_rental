@@ -1,3 +1,5 @@
+import uuid
+
 from django.db import models
 
 
@@ -20,6 +22,7 @@ class InventoryItem(models.Model):
         ('snowboard_boots', 'Ботинки сноубордические'),
     ]
 
+    qr_token = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     kind = models.CharField(max_length=30, choices=TYPE_CHOICES)
     brand = models.CharField(max_length=100, blank=True)
     model = models.CharField(max_length=100)

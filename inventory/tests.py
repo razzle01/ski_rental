@@ -1,10 +1,52 @@
+import uuid
+
 from django.core.exceptions import ValidationError
 from django.test import TestCase
 from django.urls import reverse
 
+from inventory.forms import InventoryCreateForm, InventoryEditForm
 from inventory.models import InventoryItem
 from inventory.selectors import get_filtered_inventory
 from inventory.services import change_item_status, write_off_item
+
+
+class InventoryQrTokenTests(TestCase):
+    def test_inventory_item_gets_qr_token_automatically(self):
+        item = InventoryItem.objects.create(
+            kind='ski',
+            brand='Atomic',
+            model='Redster',
+            size='170',
+            status='available',
+            price_day=100,
+        )
+
+        self.assertIsNotNone(item.qr_token)
+        self.assertIsInstance(item.qr_token, uuid.UUID)
+
+    def test_qr_tokens_are_unique(self):
+        first_item = InventoryItem.objects.create(
+            kind='ski',
+            brand='Atomic',
+            model='Redster',
+            size='170',
+            status='available',
+            price_day=100,
+        )
+        second_item = InventoryItem.objects.create(
+            kind='boots',
+            brand='Head',
+            model='Edge',
+            size='42',
+            status='available',
+            price_day=100,
+        )
+
+        self.assertNotEqual(first_item.qr_token, second_item.qr_token)
+
+    def test_qr_token_not_exposed_in_inventory_staff_forms(self):
+        self.assertNotIn('qr_token', InventoryCreateForm().fields)
+        self.assertNotIn('qr_token', InventoryEditForm().fields)
 
 
 class InventoryStatusChangeTests(TestCase):
