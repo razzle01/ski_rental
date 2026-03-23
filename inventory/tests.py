@@ -7,7 +7,12 @@ from django.urls import reverse
 from inventory.forms import InventoryCreateForm, InventoryEditForm
 from inventory.models import InventoryItem
 from inventory.selectors import get_filtered_inventory
-from inventory.services import change_item_status, write_off_item
+from inventory.services import (
+    change_item_status,
+    get_inventory_qr_data_uri,
+    get_inventory_qr_payload,
+    write_off_item,
+)
 
 
 class InventoryQrTokenTests(TestCase):
@@ -47,6 +52,35 @@ class InventoryQrTokenTests(TestCase):
     def test_qr_token_not_exposed_in_inventory_staff_forms(self):
         self.assertNotIn('qr_token', InventoryCreateForm().fields)
         self.assertNotIn('qr_token', InventoryEditForm().fields)
+
+    def test_qr_payload_uses_stable_token(self):
+        item = InventoryItem.objects.create(
+            kind='ski',
+            brand='Atomic',
+            model='Redster',
+            size='170',
+            status='available',
+            price_day=100,
+        )
+
+        payload = get_inventory_qr_payload(item)
+        self.assertEqual(payload, str(item.qr_token))
+        self.assertNotEqual(payload, str(item.id))
+
+    def test_qr_data_uri_is_generated_for_item(self):
+        item = InventoryItem.objects.create(
+            kind='ski',
+            brand='Atomic',
+            model='Redster',
+            size='170',
+            status='available',
+            price_day=100,
+        )
+
+        qr_data_uri = get_inventory_qr_data_uri(item)
+
+        self.assertIsNotNone(qr_data_uri)
+        self.assertTrue(qr_data_uri.startswith('data:image/png;base64,'))
 
 
 class InventoryStatusChangeTests(TestCase):
@@ -223,3 +257,20 @@ class InventoryTemplateBehaviorTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'onsubmit="return confirm(')
+
+    def test_inventory_detail_shows_qr_code_and_token(self):
+        item = InventoryItem.objects.create(
+            kind='ski',
+            brand='Atomic',
+            model='Redster',
+            size='170',
+            status='available',
+            price_day=100,
+        )
+
+        response = self.client.get(reverse('inventory_detail', args=[item.id]))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'QR-код предмета')
+        self.assertContains(response, str(item.qr_token))
+        self.assertContains(response, 'data:image/png;base64,')

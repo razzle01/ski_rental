@@ -84,6 +84,18 @@
 
 <div class="card shadow-sm mb-4">
     <div class="card-body">
+        <h2 class="h5 mb-3">QR-код предмета</h2>
+        {% if qr_data_uri %}
+            <img src="{{ qr_data_uri }}" alt="QR код предмета {{ item.id }}" width="220" height="220" class="img-thumbnail mb-3">
+        {% else %}
+            <p class="text-muted mb-3">QR временно недоступен. Проверьте установку зависимостей QR-генерации.</p>
+        {% endif %}
+        <p class="mb-0"><strong>QR-токен:</strong> <code>{{ qr_payload }}</code></p>
+    </div>
+</div>
+
+<div class="card shadow-sm mb-4">
+    <div class="card-body">
         <h2 class="h5 mb-3">Действия</h2>
         <div class="d-flex flex-wrap gap-2">
             {% if item.status == 'available' %}
