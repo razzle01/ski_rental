@@ -141,17 +141,37 @@ class RentalForm(forms.ModelForm):
 
         qr_scan_value = (cleaned_data.get('qr_scan_value') or '').strip()
         if qr_scan_value:
-            try:
-                qr_item = resolve_inventory_item_by_code(qr_scan_value)
-            except ValidationError as exc:
-                self.add_error('qr_scan_value', exc.message)
+            codes = [code for code in qr_scan_value.split() if code]
+
+            duplicates = []
+            seen_codes = set()
+            for code in codes:
+                if code in seen_codes:
+                    duplicates.append(code)
+                seen_codes.add(code)
+            if duplicates:
+                unique_duplicates = []
+                for code in duplicates:
+                    if code not in unique_duplicates:
+                        unique_duplicates.append(code)
+                self.add_error(
+                    'qr_scan_value',
+                    f"Коды дублируются во вводе: {', '.join(unique_duplicates)}.",
+                )
             else:
-                if qr_item.status != 'available':
-                    self.add_error('qr_scan_value', 'Предмет с таким кодом недоступен для аренды.')
-                elif qr_item.id in selected_ids:
-                    self.add_error('qr_scan_value', 'Этот предмет уже выбран в списке инвентаря.')
-                else:
-                    selected_ids.add(qr_item.id)
+                for code in codes:
+                    try:
+                        qr_item = resolve_inventory_item_by_code(code)
+                    except ValidationError as exc:
+                        self.add_error('qr_scan_value', f'{code}: {exc.message}')
+                        continue
+
+                    if qr_item.status != 'available':
+                        self.add_error('qr_scan_value', f'{code}: предмет с таким кодом недоступен для аренды.')
+                    elif qr_item.id in selected_ids:
+                        self.add_error('qr_scan_value', f'{code}: этот предмет уже выбран в списке инвентаря.')
+                    else:
+                        selected_ids.add(qr_item.id)
 
         if not selected_ids:
             self.add_error('items', 'Выберите хотя бы один предмет инвентаря.')
