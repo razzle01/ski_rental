@@ -1,5 +1,7 @@
+import importlib
 import uuid
 
+from django.apps import apps as django_apps
 from django.core.exceptions import ValidationError
 from django.test import TestCase
 from django.urls import reverse
@@ -16,6 +18,40 @@ from inventory.services import (
 
 
 class InventoryQrTokenTests(TestCase):
+    def test_inventory_item_gets_inventory_code_automatically(self):
+        item = InventoryItem.objects.create(
+            kind='ski',
+            brand='Atomic',
+            model='Redster',
+            size='170',
+            status='available',
+            price_day=100,
+        )
+
+        self.assertIsNotNone(item.inventory_code)
+        self.assertRegex(item.inventory_code, r'^\d{6}$')
+        self.assertEqual(item.inventory_code, f'{item.pk:06d}')
+
+    def test_inventory_codes_are_unique(self):
+        first_item = InventoryItem.objects.create(
+            kind='ski',
+            brand='Atomic',
+            model='Redster',
+            size='170',
+            status='available',
+            price_day=100,
+        )
+        second_item = InventoryItem.objects.create(
+            kind='boots',
+            brand='Head',
+            model='Edge',
+            size='42',
+            status='available',
+            price_day=100,
+        )
+
+        self.assertNotEqual(first_item.inventory_code, second_item.inventory_code)
+
     def test_inventory_item_gets_qr_token_automatically(self):
         item = InventoryItem.objects.create(
             kind='ski',
@@ -52,6 +88,8 @@ class InventoryQrTokenTests(TestCase):
     def test_qr_token_not_exposed_in_inventory_staff_forms(self):
         self.assertNotIn('qr_token', InventoryCreateForm().fields)
         self.assertNotIn('qr_token', InventoryEditForm().fields)
+        self.assertNotIn('inventory_code', InventoryCreateForm().fields)
+        self.assertNotIn('inventory_code', InventoryEditForm().fields)
 
     def test_qr_payload_uses_stable_token(self):
         item = InventoryItem.objects.create(
@@ -81,6 +119,37 @@ class InventoryQrTokenTests(TestCase):
 
         self.assertIsNotNone(qr_data_uri)
         self.assertTrue(qr_data_uri.startswith('data:image/png;base64,'))
+
+    def test_migration_backfill_populates_inventory_code_for_existing_rows(self):
+        first_item = InventoryItem.objects.create(
+            kind='ski',
+            brand='Atomic',
+            model='Redster',
+            size='170',
+            status='available',
+            price_day=100,
+        )
+        second_item = InventoryItem.objects.create(
+            kind='boots',
+            brand='Head',
+            model='Edge',
+            size='42',
+            status='available',
+            price_day=100,
+        )
+
+        InventoryItem.objects.filter(id__in=[first_item.id, second_item.id]).update(inventory_code=None)
+
+        migration_module = importlib.import_module('inventory.migrations.0007_inventoryitem_inventory_code')
+        migration_module.populate_inventory_codes(django_apps, None)
+
+        first_item.refresh_from_db()
+        second_item.refresh_from_db()
+
+        self.assertEqual(first_item.inventory_code, f'{first_item.pk:06d}')
+        self.assertEqual(second_item.inventory_code, f'{second_item.pk:06d}')
+        self.assertRegex(first_item.inventory_code, r'^\d{6}$')
+        self.assertRegex(second_item.inventory_code, r'^\d{6}$')
 
 
 class InventoryQrLookupTests(TestCase):
@@ -287,7 +356,7 @@ class InventoryTemplateBehaviorTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'onsubmit="return confirm(')
 
-    def test_inventory_detail_shows_qr_code_and_token(self):
+    def test_inventory_detail_shows_qr_code_and_inventory_code(self):
         item = InventoryItem.objects.create(
             kind='ski',
             brand='Atomic',
@@ -301,5 +370,6 @@ class InventoryTemplateBehaviorTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'QR-код предмета')
-        self.assertContains(response, str(item.qr_token))
+        self.assertContains(response, item.inventory_code)
+        self.assertNotContains(response, str(item.qr_token))
         self.assertContains(response, 'data:image/png;base64,')

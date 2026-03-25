@@ -983,8 +983,8 @@ class RentalCreateFlowTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), {'found': False})
 
-    def test_create_rental_accepts_qr_token_without_manual_item_selection(self):
-        payload = self._rental_create_payload(items=[], qr_scan_value=str(self.item.qr_token))
+    def test_create_rental_accepts_inventory_code_without_manual_item_selection(self):
+        payload = self._rental_create_payload(items=[], qr_scan_value=self.item.inventory_code)
 
         response = self.client.post(reverse('rental_create'), data=payload)
 
@@ -994,26 +994,34 @@ class RentalCreateFlowTests(TestCase):
         self.item.refresh_from_db()
         self.assertEqual(self.item.status, 'rented')
 
-    def test_create_rental_rejects_invalid_qr_token(self):
+    def test_create_rental_rejects_invalid_inventory_code(self):
         payload = self._rental_create_payload(items=[], qr_scan_value='bad-token')
 
         response = self.client.post(reverse('rental_create'), data=payload)
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'Не удалось распознать QR-токен предмета.')
+        self.assertContains(response, 'Код инвентаря должен содержать ровно 6 цифр.')
 
-    def test_create_rental_rejects_unavailable_item_from_qr(self):
-        self.item.status = 'service'
-        self.item.save(update_fields=['status'])
-        payload = self._rental_create_payload(items=[], qr_scan_value=str(self.item.qr_token))
+    def test_create_rental_rejects_unknown_inventory_code(self):
+        payload = self._rental_create_payload(items=[], qr_scan_value='999999')
 
         response = self.client.post(reverse('rental_create'), data=payload)
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'Предмет по QR-коду недоступен для аренды.')
+        self.assertContains(response, 'Предмет с таким кодом инвентаря не найден.')
+
+    def test_create_rental_rejects_unavailable_item_from_inventory_code(self):
+        self.item.status = 'service'
+        self.item.save(update_fields=['status'])
+        payload = self._rental_create_payload(items=[], qr_scan_value=self.item.inventory_code)
+
+        response = self.client.post(reverse('rental_create'), data=payload)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Предмет с таким кодом недоступен для аренды.')
 
     def test_create_rental_rejects_duplicate_item_selected_and_scanned(self):
-        payload = self._rental_create_payload(items=[self.item.pk], qr_scan_value=str(self.item.qr_token))
+        payload = self._rental_create_payload(items=[self.item.pk], qr_scan_value=self.item.inventory_code)
 
         response = self.client.post(reverse('rental_create'), data=payload)
 

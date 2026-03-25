@@ -40,6 +40,10 @@
         <table class="table table-borderless mb-0">
             <tbody>
                 <tr>
+                    <th>Код инвентаря</th>
+                    <td><code>{{ item.inventory_code }}</code></td>
+                </tr>
+                <tr>
                     <th class="w-25">Тип</th>
                     <td>{{ item.get_kind_display }}</td>
                 </tr>
@@ -90,7 +94,7 @@
         {% else %}
             <p class="text-muted mb-3">QR временно недоступен. Проверьте установку зависимостей QR-генерации.</p>
         {% endif %}
-        <p class="mb-0"><strong>QR-токен:</strong> <code>{{ qr_payload }}</code></p>
+        <p class="mb-0"><strong>Код инвентаря:</strong> <code>{{ item.inventory_code }}</code></p>
     </div>
 </div>
 

@@ -62,9 +62,9 @@
                     <hr class="my-4">
                     <h2 class="h5 mb-3">Выбор инвентаря</h2>
                     <div class="mb-3">
-                        <label class="form-label" for="{{ form.qr_scan_value.id_for_label }}">Добавить по QR-токену</label>
+                        <label class="form-label" for="{{ form.qr_scan_value.id_for_label }}">Добавить по коду инвентаря</label>
                         {{ form.qr_scan_value }}
-                        <div class="form-text">Поддерживаются: raw UUID, `inventory:&lt;token&gt;` или URL scan-lookup.</div>
+                        <div class="form-text">Введите 6-значный код с наклейки предмета (например, 000123).</div>
                         {% if form.qr_scan_value.errors %}<div class="text-danger small mt-1">{{ form.qr_scan_value.errors|join:", " }}</div>{% endif %}
                     </div>
                     <div class="mb-3">

@@ -28,6 +28,7 @@ CUSTOMER_SYNC_FIELDS = ('name', 'additional_info')
 UUID_PATTERN = re.compile(
     r'[0-9a-fA-F]{8}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{12}'
 )
+INVENTORY_CODE_PATTERN = re.compile(r'^\d{6}$')
 
 
 def _to_local(dt):
@@ -96,6 +97,23 @@ def resolve_inventory_item_by_qr(raw_value):
     item = InventoryItem.objects.filter(qr_token=token).first()
     if item is None:
         raise ValidationError('Предмет по QR-коду не найден.')
+    return item
+
+
+def parse_inventory_code(raw_value):
+    value = (raw_value or '').strip()
+    if not value:
+        raise ValidationError('Введите 6-значный код инвентаря.')
+    if not INVENTORY_CODE_PATTERN.fullmatch(value):
+        raise ValidationError('Код инвентаря должен содержать ровно 6 цифр.')
+    return value
+
+
+def resolve_inventory_item_by_code(raw_value):
+    inventory_code = parse_inventory_code(raw_value)
+    item = InventoryItem.objects.filter(inventory_code=inventory_code).first()
+    if item is None:
+        raise ValidationError('Предмет с таким кодом инвентаря не найден.')
     return item
 
 

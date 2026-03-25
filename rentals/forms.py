@@ -8,7 +8,7 @@ from .models import Rental
 from .services import (
     normalize_local_phone,
     normalize_phone_code,
-    resolve_inventory_item_by_qr,
+    resolve_inventory_item_by_code,
     validate_rental_start,
 )
 
@@ -79,11 +79,11 @@ class RentalForm(forms.ModelForm):
     )
     qr_scan_value = forms.CharField(
         required=False,
-        label='QR-токен',
+        label='Код инвентаря',
         widget=forms.TextInput(
             attrs={
                 'class': 'form-control',
-                'placeholder': 'Например: 550e8400-e29b-41d4-a716-446655440000 или inventory:<token>',
+                'placeholder': 'Например: 000123',
                 'autocomplete': 'off',
             }
         ),
@@ -142,12 +142,12 @@ class RentalForm(forms.ModelForm):
         qr_scan_value = (cleaned_data.get('qr_scan_value') or '').strip()
         if qr_scan_value:
             try:
-                qr_item = resolve_inventory_item_by_qr(qr_scan_value)
+                qr_item = resolve_inventory_item_by_code(qr_scan_value)
             except ValidationError as exc:
                 self.add_error('qr_scan_value', exc.message)
             else:
                 if qr_item.status != 'available':
-                    self.add_error('qr_scan_value', 'Предмет по QR-коду недоступен для аренды.')
+                    self.add_error('qr_scan_value', 'Предмет с таким кодом недоступен для аренды.')
                 elif qr_item.id in selected_ids:
                     self.add_error('qr_scan_value', 'Этот предмет уже выбран в списке инвентаря.')
                 else:

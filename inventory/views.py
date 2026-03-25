@@ -8,7 +8,7 @@ from rentals.models import RentalItem
 from .forms import InventoryCreateForm, InventoryEditForm
 from .models import InventoryItem
 from .selectors import get_filtered_inventory
-from .services import change_item_status, get_inventory_qr_data_uri, get_inventory_qr_payload, write_off_item
+from .services import change_item_status, get_inventory_qr_data_uri, write_off_item
 
 
 def inventory_list(request):
@@ -53,7 +53,6 @@ def inventory_detail(request, pk):
         .filter(item=item)
         .order_by('-rental__start_at')
     )
-    qr_payload = get_inventory_qr_payload(item)
     qr_data_uri = get_inventory_qr_data_uri(item)
     return render(
         request,
@@ -61,7 +60,6 @@ def inventory_detail(request, pk):
         {
             'item': item,
             'rental_history': rental_history,
-            'qr_payload': qr_payload,
             'qr_data_uri': qr_data_uri,
         },
     )
