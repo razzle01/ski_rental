@@ -9,6 +9,7 @@ from .services import (
     normalize_local_phone,
     normalize_phone_code,
     resolve_inventory_item_by_code,
+    validate_item_available_for_rental,
     validate_rental_start,
 )
 
@@ -166,9 +167,11 @@ class RentalForm(forms.ModelForm):
                         self.add_error('qr_scan_value', f'{code}: {exc.message}')
                         continue
 
-                    if qr_item.status != 'available':
-                        self.add_error('qr_scan_value', f'{code}: предмет с таким кодом недоступен для аренды.')
-                    elif qr_item.id in selected_ids:
+                    try:
+                        validate_item_available_for_rental(qr_item)
+                    except ValidationError as exc:
+                        self.add_error('qr_scan_value', f'{code}: {exc.message}')
+                    if qr_item.id in selected_ids:
                         self.add_error('qr_scan_value', f'{code}: этот предмет уже выбран в списке инвентаря.')
                     else:
                         selected_ids.add(qr_item.id)

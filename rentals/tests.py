@@ -983,6 +983,42 @@ class RentalCreateFlowTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), {'found': False})
 
+    def test_rental_item_lookup_resolves_valid_qr_payload(self):
+        response = self.client.get(
+            reverse('rental_item_lookup'),
+            {'value': f'inventory:{self.item.qr_token}'},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertTrue(payload['ok'])
+        self.assertEqual(payload['item']['id'], self.item.id)
+        self.assertEqual(payload['item']['inventory_code'], self.item.inventory_code)
+
+    def test_rental_item_lookup_rejects_invalid_payload(self):
+        response = self.client.get(
+            reverse('rental_item_lookup'),
+            {'value': 'bad-value'},
+        )
+
+        self.assertEqual(response.status_code, 400)
+        payload = response.json()
+        self.assertFalse(payload['ok'])
+
+    def test_rental_item_lookup_rejects_unavailable_item(self):
+        self.item.status = 'service'
+        self.item.save(update_fields=['status'])
+
+        response = self.client.get(
+            reverse('rental_item_lookup'),
+            {'value': str(self.item.qr_token)},
+        )
+
+        self.assertEqual(response.status_code, 400)
+        payload = response.json()
+        self.assertFalse(payload['ok'])
+        self.assertIn('недоступен', payload['error'].lower())
+
     def test_create_rental_accepts_inventory_code_without_manual_item_selection(self):
         payload = self._rental_create_payload(items=[], qr_scan_value=self.item.inventory_code)
 
@@ -1063,7 +1099,7 @@ class RentalCreateFlowTests(TestCase):
         response = self.client.post(reverse('rental_create'), data=payload)
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, f'{self.item.inventory_code}: предмет с таким кодом недоступен для аренды.')
+        self.assertContains(response, f'{self.item.inventory_code}: Предмет находится в сервисе и недоступен для аренды.')
 
     def test_create_rental_rejects_duplicate_item_selected_and_scanned(self):
         payload = self._rental_create_payload(items=[self.item.pk], qr_scan_value=self.item.inventory_code)

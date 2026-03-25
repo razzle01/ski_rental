@@ -117,6 +117,31 @@ def resolve_inventory_item_by_code(raw_value):
     return item
 
 
+def resolve_inventory_item_from_scan_value(raw_value):
+    raw = (raw_value or '').strip()
+    if not raw:
+        raise ValidationError('Пустое значение сканирования.')
+
+    # QR payloads from previous stages are token-oriented.
+    try:
+        return resolve_inventory_item_by_qr(raw)
+    except ValidationError:
+        # Keep fallback for operational resilience if scanner sends manual code text.
+        return resolve_inventory_item_by_code(raw)
+
+
+def validate_item_available_for_rental(item):
+    if item.status == 'rented':
+        raise ValidationError('Предмет уже находится в аренде.')
+    if item.status == 'service':
+        raise ValidationError('Предмет находится в сервисе и недоступен для аренды.')
+    if item.status == 'written_off':
+        raise ValidationError('Предмет списан и недоступен для аренды.')
+    if item.status != 'available':
+        raise ValidationError('Предмет недоступен для аренды.')
+    return item
+
+
 def resolve_country_by_phone_code(phone_code):
     for country, rules in COUNTRY_PHONE_RULES.items():
         if rules['code'] == phone_code:

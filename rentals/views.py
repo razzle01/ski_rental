@@ -20,9 +20,11 @@ from .services import (
     normalize_local_phone,
     normalize_phone_code,
     remove_item_from_open_rental,
+    resolve_inventory_item_from_scan_value,
     resolve_customer_by_phone,
     get_customer_sync_payload,
     update_open_rental,
+    validate_item_available_for_rental,
 )
 from .selectors import get_filtered_rentals
 
@@ -96,6 +98,27 @@ def rental_customer_lookup(request):
                 'full_phone': customer.full_phone,
                 'additional_info': customer.additional_info or '',
                 'customer_fields': get_customer_sync_payload(customer),
+            },
+        }
+    )
+
+
+@require_GET
+def rental_item_lookup(request):
+    scan_value = request.GET.get('value', '')
+    try:
+        item = resolve_inventory_item_from_scan_value(scan_value)
+        validate_item_available_for_rental(item)
+    except ValidationError as exc:
+        return JsonResponse({'ok': False, 'error': exc.message}, status=400)
+
+    return JsonResponse(
+        {
+            'ok': True,
+            'item': {
+                'id': item.id,
+                'inventory_code': item.inventory_code,
+                'label': f'{item.get_kind_display()} {item.brand} {item.model} {item.size}'.strip(),
             },
         }
     )
