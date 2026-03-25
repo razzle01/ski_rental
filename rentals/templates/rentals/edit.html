@@ -75,6 +75,21 @@
                 {% endif %}
             </div>
         </div>
+
+        <div class="card shadow-sm mt-4">
+            <div class="card-body">
+                <h2 class="h5 mb-3">Добавить предмет по QR</h2>
+                <form method="post" action="{% url 'rental_item_add_by_qr' rental.id %}">
+                    {% csrf_token %}
+                    <div class="mb-3">
+                        <label class="form-label" for="{{ qr_form.qr_scan_value.id_for_label }}">QR-токен</label>
+                        {{ qr_form.qr_scan_value }}
+                        <div class="form-text">Сканируйте код сканером или вставьте значение вручную.</div>
+                    </div>
+                    <button type="submit" class="btn btn-outline-primary">Добавить по QR</button>
+                </form>
+            </div>
+        </div>
     </div>
 </div>
 {% endblock %}

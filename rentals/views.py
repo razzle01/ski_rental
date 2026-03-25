@@ -10,8 +10,9 @@ from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 
 from .models import Rental, RentalItem
-from .forms import RentalEditForm, RentalForm
+from .forms import RentalAddItemByQrForm, RentalEditForm, RentalForm
 from .services import (
+    add_item_to_open_rental_by_qr,
     cancel_rental,
     close_rental,
     create_rental_with_customer_data,
@@ -165,12 +166,14 @@ def rental_edit(request, pk):
 
     rental_items = rental.rentalitem_set.select_related('item')
     can_remove_items = rental_items.count() > 1
+    qr_form = RentalAddItemByQrForm()
     return render(
         request,
         'rentals/edit.html',
         {
             'rental': rental,
             'form': form,
+            'qr_form': qr_form,
             'rental_items': rental_items,
             'can_remove_items': can_remove_items,
         },
@@ -195,6 +198,28 @@ def rental_item_remove(request, pk, item_id):
         messages.error(request, exc.message)
     else:
         messages.success(request, 'Предмет удален из аренды.')
+    return redirect('rental_edit', pk=pk)
+
+
+@require_POST
+def rental_item_add_by_qr(request, pk):
+    form = RentalAddItemByQrForm(request.POST)
+    if not form.is_valid():
+        for errors in form.errors.values():
+            for error in errors:
+                messages.error(request, error)
+        return redirect('rental_edit', pk=pk)
+
+    try:
+        rental_item = add_item_to_open_rental_by_qr(pk, form.cleaned_data['qr_scan_value'])
+    except ValidationError as exc:
+        messages.error(request, exc.message)
+    else:
+        item = rental_item.item
+        messages.success(
+            request,
+            f'Предмет добавлен: {item.get_kind_display()} {item.brand} {item.model} {item.size}'.strip(),
+        )
     return redirect('rental_edit', pk=pk)
 
 

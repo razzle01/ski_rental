@@ -1,6 +1,8 @@
 from datetime import datetime, time, timedelta
 from decimal import Decimal
 import re
+import uuid
+from urllib.parse import urlparse
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
@@ -23,6 +25,9 @@ REGULAR_EXTENSION = timedelta(hours=24)
 START_AT_TOLERANCE = timedelta(minutes=1)
 ZERO_DECIMAL = Decimal('0.00')
 CUSTOMER_SYNC_FIELDS = ('name', 'additional_info')
+UUID_PATTERN = re.compile(
+    r'[0-9a-fA-F]{8}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{12}'
+)
 
 
 def _to_local(dt):
@@ -52,6 +57,46 @@ def normalize_phone_code(value):
 
 def normalize_local_phone(value):
     return re.sub(r'\D', '', value or '')
+
+
+def parse_inventory_qr_token(raw_value):
+    raw = (raw_value or '').strip()
+    if not raw:
+        raise ValidationError('Введите QR-токен предмета.')
+
+    candidates = [raw]
+
+    if raw.lower().startswith('inventory:'):
+        candidates.append(raw.split(':', 1)[1].strip())
+
+    parsed = urlparse(raw)
+    if parsed.scheme and parsed.path:
+        candidates.append(parsed.path.strip('/').split('/')[-1])
+    elif raw.startswith('/'):
+        candidates.append(raw.strip('/').split('/')[-1])
+
+    for candidate in candidates:
+        cleaned = (candidate or '').strip()
+        if not cleaned:
+            continue
+        try:
+            return uuid.UUID(cleaned)
+        except (ValueError, AttributeError, TypeError):
+            continue
+
+    matched = UUID_PATTERN.search(raw)
+    if matched:
+        return uuid.UUID(matched.group(0))
+
+    raise ValidationError('Не удалось распознать QR-токен предмета.')
+
+
+def resolve_inventory_item_by_qr(raw_value):
+    token = parse_inventory_qr_token(raw_value)
+    item = InventoryItem.objects.filter(qr_token=token).first()
+    if item is None:
+        raise ValidationError('Предмет по QR-коду не найден.')
+    return item
 
 
 def resolve_country_by_phone_code(phone_code):
@@ -247,6 +292,39 @@ def create_rental_with_customer_data(*, customer_data, deposit_type, start_at, s
         rental = _create_rental_for_customer(customer, deposit_type, start_at, selected_items)
 
     return rental
+
+
+def add_item_to_open_rental_by_qr(rental_id, qr_value):
+    with transaction.atomic():
+        rental = Rental.objects.select_for_update().filter(pk=rental_id).first()
+        if rental is None:
+            raise ValidationError('Аренда не найдена.')
+
+        if rental.status != 'open':
+            raise ValidationError('Редактировать можно только открытую аренду.')
+
+        qr_item = resolve_inventory_item_by_qr(qr_value)
+        item = InventoryItem.objects.select_for_update().filter(pk=qr_item.pk).first()
+        if item is None:
+            raise ValidationError('Предмет по QR-коду не найден.')
+
+        if RentalItem.objects.filter(rental_id=rental_id, item_id=item.id).exists():
+            raise ValidationError('Этот предмет уже добавлен в аренду.')
+
+        if item.status == 'rented':
+            raise ValidationError('Предмет уже находится в аренде.')
+        if item.status == 'service':
+            raise ValidationError('Предмет находится в сервисе и недоступен для аренды.')
+        if item.status == 'written_off':
+            raise ValidationError('Предмет списан и недоступен для аренды.')
+        if item.status != 'available':
+            raise ValidationError('Предмет недоступен для аренды.')
+
+        rental_item = RentalItem.objects.create(rental_id=rental_id, item=item)
+        item.status = 'rented'
+        item.save(update_fields=['status'])
+
+    return rental_item
 
 
 def mark_item_service(rental_id, item_id):
