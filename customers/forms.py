@@ -6,28 +6,68 @@ from .constants import COUNTRY_PHONE_RULES
 from .models import Customer
 
 
+COUNTRY_FLAGS = {
+    'ru': '🇷🇺',
+    'de': '🇩🇪',
+    'by': '🇧🇾',
+    'kz': '🇰🇿',
+}
+
+
+def _phone_code_choices():
+    choices = [('', '— код —')]
+    seen_codes = set()
+    for country, rules in COUNTRY_PHONE_RULES.items():
+        code = rules['code']
+        if code in seen_codes:
+            continue
+        seen_codes.add(code)
+        flag = COUNTRY_FLAGS.get(country, '')
+        label = f'{flag} {code}'.strip()
+        choices.append((code, label))
+    return choices
+
+
+def _phone_code_to_country():
+    mapping = {}
+    for country, rules in COUNTRY_PHONE_RULES.items():
+        mapping.setdefault(rules['code'], country)
+    return mapping
+
+
+PHONE_CODE_CHOICES = _phone_code_choices()
+PHONE_CODE_TO_COUNTRY = _phone_code_to_country()
+
+
 class CustomerForm(forms.ModelForm):
-    country = forms.ChoiceField(
-        choices=[('', '— выберите страну —'), *Customer._meta.get_field('country').choices],
+    phone_code = forms.ChoiceField(
+        choices=PHONE_CODE_CHOICES,
         required=True,
-        error_messages={'required': 'Выберите страну.'},
-        widget=forms.Select(attrs={'class': 'form-select'}),
+        error_messages={'required': 'Выберите код страны.'},
+        widget=forms.Select(attrs={'class': 'form-select phone-code-select'}),
     )
 
     class Meta:
         model = Customer
-        fields = ['name', 'country', 'phone', 'additional_info']
+        fields = ['name', 'phone', 'additional_info']
         widgets = {
             'name': forms.TextInput(attrs={'class': 'form-control'}),
             'phone': forms.TextInput(attrs={'class': 'form-control'}),
             'additional_info': forms.Textarea(attrs={'class': 'form-control', 'rows': 3}),
         }
 
-    def clean_country(self):
-        country = self.cleaned_data.get('country')
-        if not country:
-            raise forms.ValidationError('Выберите страну.')
-        return country
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.instance and self.instance.pk and self.instance.phone_code:
+            self.fields['phone_code'].initial = self.instance.phone_code
+
+    def clean_phone_code(self):
+        phone_code = (self.cleaned_data.get('phone_code') or '').strip()
+        if not phone_code:
+            raise forms.ValidationError('Выберите код страны.')
+        if phone_code not in PHONE_CODE_TO_COUNTRY:
+            raise forms.ValidationError('Некорректный код страны.')
+        return phone_code
 
     def clean_phone(self):
         phone = self.cleaned_data.get('phone', '')
@@ -35,27 +75,35 @@ class CustomerForm(forms.ModelForm):
         if not digits:
             raise forms.ValidationError('Введите номер телефона без кода страны.')
 
-        country = self.cleaned_data.get('country')
-        if not country:
-            raise forms.ValidationError('Выберите страну.')
+        phone_code = self.cleaned_data.get('phone_code') or (self.data.get('phone_code') or '').strip()
+        if not phone_code:
+            raise forms.ValidationError('Выберите код страны.')
 
-        rules = COUNTRY_PHONE_RULES[country]
-        required_len = rules['local_digits']
-        if len(digits) != required_len:
+        required_lengths = {
+            rules['local_digits']
+            for rules in COUNTRY_PHONE_RULES.values()
+            if rules['code'] == phone_code
+        }
+        if required_lengths and len(digits) not in required_lengths:
+            if len(required_lengths) == 1:
+                expected = next(iter(required_lengths))
+                raise forms.ValidationError(
+                    f'Для выбранного кода номер должен содержать {expected} цифр.'
+                )
+            lengths = ', '.join(str(value) for value in sorted(required_lengths))
             raise forms.ValidationError(
-                f'Для выбранной страны номер должен содержать {required_len} цифр.'
+                f'Для выбранного кода номер должен содержать одно из значений: {lengths} цифр.'
             )
 
         return digits
 
     def clean(self):
         cleaned_data = super().clean()
-        country = cleaned_data.get('country')
+        phone_code = cleaned_data.get('phone_code')
         phone = cleaned_data.get('phone')
-        if not country or not phone:
+        if not phone_code or not phone:
             return cleaned_data
 
-        phone_code = COUNTRY_PHONE_RULES[country]['code']
         duplicate_qs = Customer.objects.filter(phone_code=phone_code, phone=phone)
         if self.instance.pk:
             duplicate_qs = duplicate_qs.exclude(pk=self.instance.pk)
@@ -67,8 +115,18 @@ class CustomerForm(forms.ModelForm):
 
     def save(self, commit=True):
         customer = super().save(commit=False)
-        rules = COUNTRY_PHONE_RULES[customer.country]
-        customer.phone_code = rules['code']
+        selected_phone_code = self.cleaned_data['phone_code']
+        customer.phone_code = selected_phone_code
+
+        if (
+            self.instance.pk
+            and self.instance.country in COUNTRY_PHONE_RULES
+            and COUNTRY_PHONE_RULES[self.instance.country]['code'] == selected_phone_code
+        ):
+            customer.country = self.instance.country
+        else:
+            customer.country = PHONE_CODE_TO_COUNTRY[selected_phone_code]
+
         customer.phone = self.cleaned_data['phone']
 
         if commit:

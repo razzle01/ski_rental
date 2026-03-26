@@ -19,18 +19,13 @@
                     </div>
 
                     <div class="mb-3">
-                        <label class="form-label" for="{{ form.country.id_for_label }}">Страна</label>
-                        {{ form.country }}
-                        {% if form.country.errors %}<div class="text-danger small mt-1">{{ form.country.errors|join:", " }}</div>{% endif %}
-                    </div>
-
-                    <div class="mb-3">
                         <label class="form-label" for="{{ form.phone.id_for_label }}">Телефон</label>
                         <div class="input-group">
-                            <span class="input-group-text" id="phone-prefix">+7</span>
+                            {{ form.phone_code }}
                             {{ form.phone }}
                         </div>
-                        <div class="form-text">Введите номер без кода страны.</div>
+                        <div class="form-text">Выберите код страны и введите номер без кода.</div>
+                        {% if form.phone_code.errors %}<div class="text-danger small mt-1">{{ form.phone_code.errors|join:", " }}</div>{% endif %}
                         {% if form.phone.errors %}<div class="text-danger small mt-1">{{ form.phone.errors|join:", " }}</div>{% endif %}
                     </div>
 
@@ -49,25 +44,10 @@
         </div>
     </div>
 </div>
-
-<script>
-(function () {
-  const countrySelect = document.getElementById('{{ form.country.id_for_label }}');
-  const prefixNode = document.getElementById('phone-prefix');
-  const codeMap = {
-    ru: '+7',
-    de: '+49',
-    by: '+375',
-    kz: '+7'
-  };
-
-  function updatePrefix() {
-    const value = countrySelect.value;
-    prefixNode.textContent = codeMap[value] || '—';
-  }
-
-  countrySelect.addEventListener('change', updatePrefix);
-  updatePrefix();
-})();
-</script>
+<style>
+    .phone-code-select {
+        max-width: 120px;
+        flex: 0 0 120px;
+    }
+</style>
 {% endblock %}

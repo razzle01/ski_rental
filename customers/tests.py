@@ -16,7 +16,7 @@ class CustomerFormTests(TestCase):
         form = CustomerForm(
             data={
                 'name': 'New',
-                'country': 'ru',
+                'phone_code': '+7',
                 'phone': '9991234567',
                 'additional_info': '',
             }
@@ -29,7 +29,7 @@ class CustomerFormTests(TestCase):
         form = CustomerForm(
             data={
                 'name': 'New',
-                'country': 'ru',
+                'phone_code': '+7',
                 'phone': '9991234567',
                 'additional_info': '',
             }
