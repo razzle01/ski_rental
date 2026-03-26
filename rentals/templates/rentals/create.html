@@ -65,9 +65,10 @@
                         <label class="form-label" for="{{ form.qr_scan_value.id_for_label }}">Добавить по коду инвентаря</label>
                         <div class="input-group">
                             {{ form.qr_scan_value }}
-                            <button type="button" id="add-by-qr-button" class="btn btn-outline-primary">Add by QR</button>
+                            <button type="button" id="add-by-code-button" class="btn btn-outline-primary">Выбрать</button>
+                            <button type="button" id="add-by-qr-button" class="btn btn-outline-secondary">Сканировать QR</button>
                         </div>
-                        <div class="form-text">Введите один или несколько 6-значных кодов через пробел (например, 000001 000002).</div>
+                        <div class="form-text">Введите 6-значный код инвентаря или отсканируйте QR. Найденный предмет будет отмечен в списке ниже.</div>
                         <div id="qr-scan-feedback" class="small mt-1 d-none"></div>
                         {% if form.qr_scan_value.errors %}<div class="text-danger small mt-1">{{ form.qr_scan_value.errors|join:", " }}</div>{% endif %}
                     </div>
@@ -100,6 +101,16 @@
         </div>
     </div>
 </div>
+<style>
+    .inventory-item-highlight {
+        animation: inventory-item-flash 1.6s ease-out;
+    }
+
+    @keyframes inventory-item-flash {
+        0% { background-color: rgba(25, 135, 84, 0.25); }
+        100% { background-color: transparent; }
+    }
+</style>
 <script>
 (() => {
     const phoneCodeInput = document.getElementById('{{ form.customer_phone_code.id_for_label }}');
@@ -225,7 +236,9 @@
 </script>
 <script>
 (() => {
+    const formNode = document.querySelector('form[method="post"]');
     const addByQrButton = document.getElementById('add-by-qr-button');
+    const addByCodeButton = document.getElementById('add-by-code-button');
     const qrInput = document.getElementById('{{ form.qr_scan_value.id_for_label }}');
     const feedback = document.getElementById('qr-scan-feedback');
     const modal = document.getElementById('qr-scan-modal');
@@ -234,10 +247,12 @@
     const statusText = document.getElementById('qr-status-text');
     const itemLookupUrl = '{% url "rental_item_lookup" %}';
 
-    if (!addByQrButton || !qrInput || !feedback || !modal || !video || !closeButton || !statusText) {
+    if (!formNode || !addByQrButton || !addByCodeButton || !qrInput || !feedback || !modal || !video || !closeButton || !statusText) {
         return;
     }
 
+    const itemCheckboxes = Array.from(formNode.querySelectorAll('input[name="items"][type="checkbox"]'));
+    const itemCheckboxById = new Map(itemCheckboxes.map((node) => [String(node.value), node]));
     let stream = null;
     let animationFrameId = null;
     let detector = null;
@@ -266,18 +281,19 @@
         modal.classList.add('d-none');
     };
 
-    const appendInventoryCode = (code) => {
-        const currentCodes = (qrInput.value || '').trim().split(/\s+/).filter(Boolean);
-        if (currentCodes.includes(code)) {
-            showFeedback(`Код ${code} уже добавлен в поле.`, 'warning');
+    const highlightInventoryItem = (checkbox) => {
+        const row = checkbox.closest('label') || checkbox.closest('li') || checkbox.parentElement;
+        if (!row) {
             return;
         }
-        currentCodes.push(code);
-        qrInput.value = currentCodes.join(' ');
+        row.classList.remove('inventory-item-highlight');
+        // Restart animation to highlight repeated selection for operator feedback.
+        void row.offsetWidth;
+        row.classList.add('inventory-item-highlight');
     };
 
     const handleScannedValue = async (rawValue) => {
-        statusText.textContent = 'Проверяем QR-код...';
+        statusText.textContent = 'Проверяем код...';
         try {
             const query = new URLSearchParams({ value: rawValue });
             const response = await fetch(`${itemLookupUrl}?${query.toString()}`, {
@@ -285,12 +301,28 @@
             });
             const payload = await response.json();
             if (!response.ok || !payload.ok || !payload.item) {
-                showFeedback(payload.error || 'Не удалось добавить предмет по QR.');
+                showFeedback(payload.error || 'Не удалось найти предмет по коду.');
                 return false;
             }
 
-            appendInventoryCode(payload.item.inventory_code);
-            showFeedback(`Добавлен предмет: ${payload.item.inventory_code} — ${payload.item.label}`, 'success');
+            const itemId = String(payload.item.id);
+            const checkbox = itemCheckboxById.get(itemId);
+            if (!checkbox) {
+                showFeedback('Предмет не найден в доступном списке инвентаря на этой странице.');
+                return false;
+            }
+
+            if (checkbox.checked) {
+                highlightInventoryItem(checkbox);
+                showFeedback('Этот предмет уже выбран.', 'warning');
+                return true;
+            }
+
+            checkbox.checked = true;
+            checkbox.dispatchEvent(new Event('change', { bubbles: true }));
+            highlightInventoryItem(checkbox);
+            showFeedback(`Предмет ${payload.item.inventory_code} выбран.`, 'success');
+            qrInput.value = '';
             return true;
         } catch {
             showFeedback('Ошибка связи при обработке QR-кода.');
@@ -358,7 +390,31 @@
         }
     };
 
+    const selectByManualCodes = async () => {
+        hideFeedback();
+        const values = (qrInput.value || '').trim().split(/\s+/).filter(Boolean);
+        if (!values.length) {
+            showFeedback('Введите 6-значный код инвентаря.');
+            return;
+        }
+
+        for (const value of values) {
+            const ok = await handleScannedValue(value);
+            if (!ok) {
+                return;
+            }
+        }
+    };
+
     addByQrButton.addEventListener('click', startScanner);
+    addByCodeButton.addEventListener('click', selectByManualCodes);
+    qrInput.addEventListener('keydown', (event) => {
+        if (event.key !== 'Enter') {
+            return;
+        }
+        event.preventDefault();
+        selectByManualCodes();
+    });
     closeButton.addEventListener('click', stopScanner);
 })();
 </script>

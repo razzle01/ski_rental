@@ -1,5 +1,4 @@
 from django import forms
-from django.core.exceptions import ValidationError
 
 from customers.constants import COUNTRY_PHONE_RULES
 from inventory.models import InventoryItem
@@ -8,8 +7,6 @@ from .models import Rental
 from .services import (
     normalize_local_phone,
     normalize_phone_code,
-    resolve_inventory_item_by_code,
-    validate_item_available_for_rental,
     validate_rental_start,
 )
 
@@ -136,50 +133,8 @@ class RentalForm(forms.ModelForm):
             self.add_error('customer_phone', message)
 
         selected_items = cleaned_data.get('items')
-        selected_ids = set()
-        if selected_items is not None:
-            selected_ids.update(selected_items.values_list('id', flat=True))
-
-        qr_scan_value = (cleaned_data.get('qr_scan_value') or '').strip()
-        if qr_scan_value:
-            codes = [code for code in qr_scan_value.split() if code]
-
-            duplicates = []
-            seen_codes = set()
-            for code in codes:
-                if code in seen_codes:
-                    duplicates.append(code)
-                seen_codes.add(code)
-            if duplicates:
-                unique_duplicates = []
-                for code in duplicates:
-                    if code not in unique_duplicates:
-                        unique_duplicates.append(code)
-                self.add_error(
-                    'qr_scan_value',
-                    f"Коды дублируются во вводе: {', '.join(unique_duplicates)}.",
-                )
-            else:
-                for code in codes:
-                    try:
-                        qr_item = resolve_inventory_item_by_code(code)
-                    except ValidationError as exc:
-                        self.add_error('qr_scan_value', f'{code}: {exc.message}')
-                        continue
-
-                    try:
-                        validate_item_available_for_rental(qr_item)
-                    except ValidationError as exc:
-                        self.add_error('qr_scan_value', f'{code}: {exc.message}')
-                    if qr_item.id in selected_ids:
-                        self.add_error('qr_scan_value', f'{code}: этот предмет уже выбран в списке инвентаря.')
-                    else:
-                        selected_ids.add(qr_item.id)
-
-        if not selected_ids:
+        if not selected_items:
             self.add_error('items', 'Выберите хотя бы один предмет инвентаря.')
-        elif 'items' not in self.errors:
-            cleaned_data['items'] = InventoryItem.objects.filter(id__in=selected_ids)
 
         return cleaned_data
 

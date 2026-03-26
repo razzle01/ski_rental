@@ -1019,106 +1019,45 @@ class RentalCreateFlowTests(TestCase):
         self.assertFalse(payload['ok'])
         self.assertIn('недоступен', payload['error'].lower())
 
-    def test_create_rental_accepts_inventory_code_without_manual_item_selection(self):
-        payload = self._rental_create_payload(items=[], qr_scan_value=self.item.inventory_code)
+    def test_create_page_contains_checkbox_for_lookup_result_item_id(self):
+        lookup = self.client.get(reverse('rental_item_lookup'), {'value': str(self.item.qr_token)})
+        self.assertEqual(lookup.status_code, 200)
+        item_id = lookup.json()['item']['id']
 
-        response = self.client.post(reverse('rental_create'), data=payload)
-
-        self.assertRedirects(response, reverse('rental_list'))
-        rental = Rental.objects.get()
-        self.assertTrue(RentalItem.objects.filter(rental=rental, item=self.item).exists())
-        self.item.refresh_from_db()
-        self.assertEqual(self.item.status, 'rented')
-
-    def test_create_rental_accepts_multiple_inventory_codes_separated_by_spaces(self):
-        second_item = InventoryItem.objects.create(
-            kind='boots',
-            brand='Head',
-            model='Edge',
-            size='42',
-            status='available',
-            price_day=Decimal('600.00'),
-        )
-
-        payload = self._rental_create_payload(
-            items=[],
-            qr_scan_value=f'{self.item.inventory_code} {second_item.inventory_code}',
-        )
-        response = self.client.post(reverse('rental_create'), data=payload)
-
-        self.assertRedirects(response, reverse('rental_list'))
-        rental = Rental.objects.get()
-        self.assertTrue(RentalItem.objects.filter(rental=rental, item=self.item).exists())
-        self.assertTrue(RentalItem.objects.filter(rental=rental, item=second_item).exists())
-        self.item.refresh_from_db()
-        second_item.refresh_from_db()
-        self.assertEqual(self.item.status, 'rented')
-        self.assertEqual(second_item.status, 'rented')
-
-    def test_create_rental_accepts_multiple_inventory_codes_with_extra_spaces(self):
-        second_item = InventoryItem.objects.create(
-            kind='boots',
-            brand='Head',
-            model='Edge',
-            size='42',
-            status='available',
-            price_day=Decimal('600.00'),
-        )
-
-        payload = self._rental_create_payload(
-            items=[],
-            qr_scan_value=f'  {self.item.inventory_code}   {second_item.inventory_code}   ',
-        )
-        response = self.client.post(reverse('rental_create'), data=payload)
-
-        self.assertRedirects(response, reverse('rental_list'))
-        rental = Rental.objects.get()
-        self.assertEqual(RentalItem.objects.filter(rental=rental).count(), 2)
-
-    def test_create_rental_rejects_invalid_inventory_code(self):
-        payload = self._rental_create_payload(items=[], qr_scan_value='bad-token')
-
-        response = self.client.post(reverse('rental_create'), data=payload)
+        response = self.client.get(reverse('rental_create'))
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'Код инвентаря должен содержать ровно 6 цифр.')
+        self.assertContains(response, f'name="items" value="{item_id}"')
 
-    def test_create_rental_rejects_unknown_inventory_code(self):
-        payload = self._rental_create_payload(items=[], qr_scan_value='999999')
-
-        response = self.client.post(reverse('rental_create'), data=payload)
+    def test_rental_item_lookup_resolves_valid_inventory_code_payload(self):
+        response = self.client.get(
+            reverse('rental_item_lookup'),
+            {'value': self.item.inventory_code},
+        )
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'Предмет с таким кодом инвентаря не найден.')
+        payload = response.json()
+        self.assertTrue(payload['ok'])
+        self.assertEqual(payload['item']['id'], self.item.id)
+        self.assertEqual(payload['item']['inventory_code'], self.item.inventory_code)
 
-    def test_create_rental_rejects_unavailable_item_from_inventory_code(self):
-        self.item.status = 'service'
-        self.item.save(update_fields=['status'])
+    def test_create_rental_requires_checkbox_selection_even_if_qr_field_filled(self):
         payload = self._rental_create_payload(items=[], qr_scan_value=self.item.inventory_code)
 
         response = self.client.post(reverse('rental_create'), data=payload)
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, f'{self.item.inventory_code}: Предмет находится в сервисе и недоступен для аренды.')
+        self.assertContains(response, 'Выберите хотя бы один предмет инвентаря.')
+        self.assertFalse(Rental.objects.exists())
 
-    def test_create_rental_rejects_duplicate_item_selected_and_scanned(self):
+    def test_create_rental_with_checkbox_selection_works_when_qr_field_present(self):
         payload = self._rental_create_payload(items=[self.item.pk], qr_scan_value=self.item.inventory_code)
 
         response = self.client.post(reverse('rental_create'), data=payload)
 
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, f'{self.item.inventory_code}: этот предмет уже выбран в списке инвентаря.')
-
-    def test_create_rental_rejects_duplicate_codes_in_input(self):
-        payload = self._rental_create_payload(
-            items=[],
-            qr_scan_value=f'{self.item.inventory_code} {self.item.inventory_code}',
-        )
-
-        response = self.client.post(reverse('rental_create'), data=payload)
-
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'Коды дублируются во вводе:')
+        self.assertRedirects(response, reverse('rental_list'))
+        rental = Rental.objects.get()
+        self.assertEqual(RentalItem.objects.filter(rental=rental, item=self.item).count(), 1)
 
 
 class RentalListFilterTests(TestCase):
