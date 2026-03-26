@@ -91,24 +91,52 @@ class RentalForm(forms.ModelForm):
         model = Rental
         fields = ['deposit_type', 'start_at']
 
+    def __init__(self, *args, locked_customer=None, **kwargs):
+        self.locked_customer = locked_customer
+        super().__init__(*args, **kwargs)
+
+        if not self.locked_customer:
+            return
+
+        self.fields['customer_name'].initial = self.locked_customer.name
+        self.fields['customer_phone_code'].initial = self.locked_customer.phone_code
+        self.fields['customer_phone'].initial = self.locked_customer.phone
+        self.fields['customer_additional_info'].initial = self.locked_customer.additional_info
+
+        for field_name in (
+            'customer_name',
+            'customer_phone_code',
+            'customer_phone',
+            'customer_additional_info',
+        ):
+            field = self.fields[field_name]
+            field.disabled = True
+            field.required = False
+
     def clean_start_at(self):
         start_at = self.cleaned_data['start_at']
         validate_rental_start(start_at)
         return start_at
 
     def clean_customer_name(self):
+        if self.locked_customer is not None:
+            return self.locked_customer.name
         value = (self.cleaned_data.get('customer_name') or '').strip()
         if not value:
             raise forms.ValidationError('Введите имя клиента.')
         return value
 
     def clean_customer_phone_code(self):
+        if self.locked_customer is not None:
+            return self.locked_customer.phone_code
         value = normalize_phone_code(self.cleaned_data.get('customer_phone_code'))
         if not value:
             raise forms.ValidationError('Введите код страны.')
         return value
 
     def clean_customer_phone(self):
+        if self.locked_customer is not None:
+            return self.locked_customer.phone
         value = normalize_local_phone(self.cleaned_data.get('customer_phone'))
         if not value:
             raise forms.ValidationError('Введите номер телефона.')

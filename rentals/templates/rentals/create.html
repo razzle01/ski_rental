@@ -11,12 +11,21 @@
             <div class="card-body">
                 <form method="post">
                     {% csrf_token %}
+                    {% if selected_customer %}
+                        <input type="hidden" name="customer_id" value="{{ selected_customer.id }}">
+                    {% endif %}
 
                     {% if form.non_field_errors %}
                         <div class="alert alert-danger">{{ form.non_field_errors }}</div>
                     {% endif %}
 
                     <h2 class="h5 mb-3">Информация о клиенте</h2>
+                    {% if selected_customer %}
+                        <div class="alert alert-info">
+                            Аренда будет создана для существующего клиента: <strong>{{ selected_customer.name }}</strong>.
+                            Данные клиента в этом режиме недоступны для редактирования.
+                        </div>
+                    {% endif %}
                     <div class="row g-3">
                         <div class="col-md-6">
                             <label class="form-label" for="{{ form.customer_name.id_for_label }}">Имя</label>
@@ -33,6 +42,12 @@
                             {{ form.customer_phone }}
                             {% if form.customer_phone.errors %}<div class="text-danger small mt-1">{{ form.customer_phone.errors|join:", " }}</div>{% endif %}
                         </div>
+                        {% if selected_customer %}
+                            <div class="col-md-4">
+                                <label class="form-label">Страна</label>
+                                <input type="text" class="form-control" value="{{ selected_customer.get_country_display }}" readonly>
+                            </div>
+                        {% endif %}
                         <div class="col-12">
                             <div id="existing-customer-hint" class="alert alert-info d-none mb-0">
                                 <div id="existing-customer-text" class="mb-0"></div>
@@ -111,6 +126,7 @@
         100% { background-color: transparent; }
     }
 </style>
+{% if not selected_customer %}
 <script>
 (() => {
     const phoneCodeInput = document.getElementById('{{ form.customer_phone_code.id_for_label }}');
@@ -234,6 +250,7 @@
     }
 })();
 </script>
+{% endif %}
 <script>
 (() => {
     const formNode = document.querySelector('form[method="post"]');

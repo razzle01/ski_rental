@@ -9,12 +9,15 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 
+from customers.models import Customer
+
 from .models import Rental, RentalItem
 from .forms import RentalAddItemByQrForm, RentalEditForm, RentalForm
 from .services import (
     add_item_to_open_rental_by_qr,
     cancel_rental,
     close_rental,
+    create_rental,
     create_rental_with_customer_data,
     mark_item_service,
     normalize_local_phone,
@@ -48,30 +51,64 @@ def _format_breakdown_datetime(value):
     return dt.strftime('%d.%m.%Y %H:%M')
 
 
+def _resolve_customer_from_id(raw_customer_id):
+    if not raw_customer_id:
+        return None
+    try:
+        customer_id = int(raw_customer_id)
+    except (TypeError, ValueError):
+        return None
+    return Customer.objects.filter(pk=customer_id).first()
+
+
 def rental_create(request):
+    raw_customer_id = request.GET.get('customer_id') if request.method == 'GET' else request.POST.get('customer_id')
+    selected_customer = _resolve_customer_from_id(raw_customer_id)
+    has_customer_context = bool(raw_customer_id)
+
     if request.method == 'POST':
-        form = RentalForm(request.POST)
+        form = RentalForm(request.POST, locked_customer=selected_customer)
         if form.is_valid():
             try:
-                create_rental_with_customer_data(
-                    customer_data={
-                        'name': form.cleaned_data['customer_name'],
-                        'phone_code': form.cleaned_data['customer_phone_code'],
-                        'phone': form.cleaned_data['customer_phone'],
-                        'additional_info': form.cleaned_data['customer_additional_info'],
-                    },
-                    deposit_type=form.cleaned_data['deposit_type'],
-                    start_at=form.cleaned_data['start_at'],
-                    selected_items=form.cleaned_data['items'],
-                )
+                if has_customer_context:
+                    if selected_customer is None:
+                        form.add_error(None, 'Клиент не найден. Начните создание аренды снова из карточки клиента.')
+                    else:
+                        create_rental(
+                            customer=selected_customer,
+                            deposit_type=form.cleaned_data['deposit_type'],
+                            start_at=form.cleaned_data['start_at'],
+                            selected_items=form.cleaned_data['items'],
+                        )
+                else:
+                    create_rental_with_customer_data(
+                        customer_data={
+                            'name': form.cleaned_data['customer_name'],
+                            'phone_code': form.cleaned_data['customer_phone_code'],
+                            'phone': form.cleaned_data['customer_phone'],
+                            'additional_info': form.cleaned_data['customer_additional_info'],
+                        },
+                        deposit_type=form.cleaned_data['deposit_type'],
+                        start_at=form.cleaned_data['start_at'],
+                        selected_items=form.cleaned_data['items'],
+                    )
             except ValidationError as exc:
                 form.add_error(None, exc)
             else:
                 return redirect('rental_list')
     else:
-        form = RentalForm()
+        if has_customer_context and selected_customer is None:
+            messages.error(request, 'Клиент для предзаполнения не найден. Открыта стандартная форма создания аренды.')
+        form = RentalForm(locked_customer=selected_customer)
 
-    return render(request, 'rentals/create.html', {'form': form})
+    return render(
+        request,
+        'rentals/create.html',
+        {
+            'form': form,
+            'selected_customer': selected_customer,
+        },
+    )
 
 
 @require_GET
