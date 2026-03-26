@@ -6,23 +6,15 @@ from .constants import COUNTRY_PHONE_RULES
 from .models import Customer
 
 
-COUNTRY_FLAGS = {
-    'ru': '🇷🇺',
-    'de': '🇩🇪',
-    'by': '🇧🇾',
-    'kz': '🇰🇿',
-}
-
-
 def _phone_code_choices():
-    choices = [('', '— код —')]
+    choices = [('', 'код')]
     seen_codes = set()
     for country, rules in COUNTRY_PHONE_RULES.items():
         code = rules['code']
         if code in seen_codes:
             continue
         seen_codes.add(code)
-        flag = COUNTRY_FLAGS.get(country, '')
+        flag = rules.get('flag', '')
         label = f'{flag} {code}'.strip()
         choices.append((code, label))
     return choices

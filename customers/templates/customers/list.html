@@ -35,18 +35,9 @@
             <input type="hidden" name="status" value="{{ status_filter }}">
         {% endif %}
         <div class="row g-3">
-            <div class="col-md-4">
+            <div class="col-md-6">
                 <label class="form-label">Поиск</label>
                 <input type="text" name="q" value="{{ filters.q }}" class="form-control" placeholder="Имя или телефон">
-            </div>
-            <div class="col-md-3">
-                <label class="form-label">Страна</label>
-                <select name="country" class="form-select">
-                    <option value="">Все страны</option>
-                    {% for code, label in country_choices %}
-                        <option value="{{ code }}" {% if filters.country == code %}selected{% endif %}>{{ label }}</option>
-                    {% endfor %}
-                </select>
             </div>
             <div class="col-md-2">
                 <label class="form-label">Дата создания: от</label>
@@ -71,7 +62,6 @@
             <thead class="table-light">
                 <tr>
                     <th>Имя</th>
-                    <th>Страна</th>
                     <th>Телефон</th>
                     <th>Дата создания</th>
                     <th>Действия</th>
@@ -81,14 +71,13 @@
                 {% for c in customers %}
                     <tr>
                         <td>{{ c.name }}</td>
-                        <td>{{ c.get_country_display }}</td>
                         <td>{{ c.full_phone }}</td>
                         <td>{{ c.created_at|date:"d.m.Y H:i" }}</td>
                         <td><a href="{% url 'customer_detail' c.id %}" class="btn btn-outline-primary btn-sm">Открыть</a></td>
                     </tr>
                 {% empty %}
                     <tr>
-                        <td colspan="5" class="text-center text-muted">Клиентов пока нет</td>
+                        <td colspan="4" class="text-center text-muted">Клиентов пока нет</td>
                     </tr>
                 {% endfor %}
             </tbody>

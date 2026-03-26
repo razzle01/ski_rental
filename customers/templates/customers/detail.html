@@ -26,10 +26,6 @@
                     <td>{{ customer.full_phone|default:customer.phone }}</td>
                 </tr>
                 <tr>
-                    <th>Страна</th>
-                    <td>{{ customer.get_country_display }}</td>
-                </tr>
-                <tr>
                     <th>Дополнительная информация</th>
                     <td>{{ customer.additional_info|default:"—" }}</td>
                 </tr>

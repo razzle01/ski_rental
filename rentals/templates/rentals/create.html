@@ -32,22 +32,15 @@
                             {{ form.customer_name }}
                             {% if form.customer_name.errors %}<div class="text-danger small mt-1">{{ form.customer_name.errors|join:", " }}</div>{% endif %}
                         </div>
-                        <div class="col-md-4">
-                            <label class="form-label" for="{{ form.customer_phone_code.id_for_label }}">Код страны</label>
-                            {{ form.customer_phone_code }}
-                            {% if form.customer_phone_code.errors %}<div class="text-danger small mt-1">{{ form.customer_phone_code.errors|join:", " }}</div>{% endif %}
-                        </div>
-                        <div class="col-md-8">
+                        <div class="col-md-6">
                             <label class="form-label" for="{{ form.customer_phone.id_for_label }}">Телефон</label>
-                            {{ form.customer_phone }}
+                            <div class="input-group">
+                                {{ form.customer_phone_code }}
+                                {{ form.customer_phone }}
+                            </div>
+                            {% if form.customer_phone_code.errors %}<div class="text-danger small mt-1">{{ form.customer_phone_code.errors|join:", " }}</div>{% endif %}
                             {% if form.customer_phone.errors %}<div class="text-danger small mt-1">{{ form.customer_phone.errors|join:", " }}</div>{% endif %}
                         </div>
-                        {% if selected_customer %}
-                            <div class="col-md-4">
-                                <label class="form-label">Страна</label>
-                                <input type="text" class="form-control" value="{{ selected_customer.get_country_display }}" readonly>
-                            </div>
-                        {% endif %}
                         <div class="col-12">
                             <div id="existing-customer-hint" class="alert alert-info d-none mb-0">
                                 <div id="existing-customer-text" class="mb-0"></div>
@@ -117,6 +110,11 @@
     </div>
 </div>
 <style>
+    .phone-code-select {
+        max-width: 120px;
+        flex: 0 0 120px;
+    }
+
     .inventory-item-highlight {
         animation: inventory-item-flash 1.6s ease-out;
     }

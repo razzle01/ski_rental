@@ -11,25 +11,29 @@ from .services import (
 )
 
 
-def _phone_code_options():
-    grouped = {}
-    for _, rules in COUNTRY_PHONE_RULES.items():
+def _phone_code_choices():
+    choices = [('', 'код')]
+    seen_codes = set()
+    for country, rules in COUNTRY_PHONE_RULES.items():
         code = rules['code']
-        if code not in grouped:
-            grouped[code] = {'labels': [], 'lengths': set()}
-        grouped[code]['labels'].append(rules['label'])
-        grouped[code]['lengths'].add(rules['local_digits'])
-
-    choices = [('', '— выберите код страны —')]
-    lengths = {}
-    for code, data in grouped.items():
-        labels = ' / '.join(dict.fromkeys(data['labels']))
-        choices.append((code, f'{labels} ({code})'))
-        lengths[code] = data['lengths']
-    return choices, lengths
+        if code in seen_codes:
+            continue
+        seen_codes.add(code)
+        flag = rules.get('flag', '')
+        label = f'{flag} {code}'.strip()
+        choices.append((code, label))
+    return choices
 
 
-PHONE_CODE_CHOICES, PHONE_CODE_LENGTHS = _phone_code_options()
+def _phone_code_to_country():
+    mapping = {}
+    for country, rules in COUNTRY_PHONE_RULES.items():
+        mapping.setdefault(rules['code'], country)
+    return mapping
+
+
+PHONE_CODE_CHOICES = _phone_code_choices()
+PHONE_CODE_TO_COUNTRY = _phone_code_to_country()
 
 
 class RentalForm(forms.ModelForm):
@@ -42,7 +46,7 @@ class RentalForm(forms.ModelForm):
     customer_phone_code = forms.ChoiceField(
         required=True,
         choices=PHONE_CODE_CHOICES,
-        widget=forms.Select(attrs={'class': 'form-select'}),
+        widget=forms.Select(attrs={'class': 'form-select phone-code-select'}),
         error_messages={'required': 'Введите код страны.'},
     )
     customer_phone = forms.CharField(
@@ -140,26 +144,31 @@ class RentalForm(forms.ModelForm):
         value = normalize_local_phone(self.cleaned_data.get('customer_phone'))
         if not value:
             raise forms.ValidationError('Введите номер телефона.')
+
+        phone_code = self.cleaned_data.get('customer_phone_code') or (self.data.get('customer_phone_code') or '').strip()
+        if not phone_code:
+            raise forms.ValidationError('Выберите код страны.')
+
+        required_lengths = {
+            rules['local_digits']
+            for rules in COUNTRY_PHONE_RULES.values()
+            if rules['code'] == phone_code
+        }
+        if required_lengths and len(value) not in required_lengths:
+            if len(required_lengths) == 1:
+                expected = next(iter(required_lengths))
+                raise forms.ValidationError(
+                    f'Для выбранного кода номер должен содержать {expected} цифр.'
+                )
+            lengths = ', '.join(str(length) for length in sorted(required_lengths))
+            raise forms.ValidationError(
+                f'Для выбранного кода номер должен содержать одно из значений: {lengths} цифр.'
+            )
+
         return value
 
     def clean(self):
         cleaned_data = super().clean()
-        phone_code = cleaned_data.get('customer_phone_code')
-        phone = cleaned_data.get('customer_phone')
-
-        if not phone_code or not phone:
-            return cleaned_data
-
-        required_lengths = PHONE_CODE_LENGTHS.get(phone_code, set())
-        if required_lengths and len(phone) not in required_lengths:
-            if len(required_lengths) == 1:
-                only_length = next(iter(required_lengths))
-                message = f'Для выбранного кода номер должен содержать {only_length} цифр.'
-            else:
-                lengths_label = ', '.join(str(value) for value in sorted(required_lengths))
-                message = f'Для выбранного кода номер должен содержать одно из значений: {lengths_label} цифр.'
-            self.add_error('customer_phone', message)
-
         selected_items = cleaned_data.get('items')
         if not selected_items:
             self.add_error('items', 'Выберите хотя бы один предмет инвентаря.')

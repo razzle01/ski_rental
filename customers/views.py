@@ -35,14 +35,12 @@ def customers_list(request):
 
     filters = {
         'q': request.GET.get('q', ''),
-        'country': request.GET.get('country', ''),
         'created_from': request.GET.get('created_from', ''),
         'created_to': request.GET.get('created_to', ''),
     }
     context = {
         'customers': customers,
         'filters': filters,
-        'country_choices': Customer._meta.get_field('country').choices,
         'status_filter': status_filter,
         'status_querystrings': status_querystrings,
     }
