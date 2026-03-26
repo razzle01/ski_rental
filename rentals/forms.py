@@ -60,7 +60,7 @@ class RentalForm(forms.ModelForm):
         widget=forms.Textarea(attrs={'class': 'form-control', 'rows': 3, 'data-customer-field': 'additional_info'}),
     )
     deposit_type = forms.ChoiceField(
-        choices=[('', '— выберите залог —'), *Rental.DEPOSIT_TYPE_CHOICES],
+        choices=[('', 'выберите залог'), *Rental.DEPOSIT_TYPE_CHOICES],
         required=True,
         widget=forms.Select(attrs={'class': 'form-select'}),
         error_messages={'required': 'Выберите залог.'},
