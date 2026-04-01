@@ -125,6 +125,7 @@
     }
 </style>
 {% if not selected_customer %}
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
 <script>
 (() => {
     const phoneCodeInput = document.getElementById('{{ form.customer_phone_code.id_for_label }}');
@@ -271,6 +272,8 @@
     let stream = null;
     let animationFrameId = null;
     let detector = null;
+    let canvas = null;
+    let canvasContext = null;
 
     const showFeedback = (message, type = 'danger') => {
         feedback.className = `small mt-1 text-${type}`;
@@ -346,20 +349,40 @@
     };
 
     const scanLoop = async () => {
-        if (!detector || !stream) {
+        if (!stream) {
             return;
         }
 
+        let rawValue = '';
+
         try {
-            const barcodes = await detector.detect(video);
-            if (barcodes && barcodes.length > 0) {
-                const rawValue = (barcodes[0].rawValue || '').trim();
-                if (rawValue) {
-                    const success = await handleScannedValue(rawValue);
-                    if (success) {
-                        stopScanner();
-                        return;
-                    }
+            if (detector) {
+                const barcodes = await detector.detect(video);
+                if (barcodes && barcodes.length > 0) {
+                    rawValue = (barcodes[0].rawValue || '').trim();
+                }
+            } else if (window.jsQR && video.videoWidth && video.videoHeight) {
+                if (!canvas) {
+                    canvas = document.createElement('canvas');
+                    canvasContext = canvas.getContext('2d');
+                }
+                canvas.width = video.videoWidth;
+                canvas.height = video.videoHeight;
+                canvasContext.drawImage(video, 0, 0, canvas.width, canvas.height);
+                const imageData = canvasContext.getImageData(0, 0, canvas.width, canvas.height);
+                const result = window.jsQR(imageData.data, imageData.width, imageData.height, {
+                    inversionAttempts: 'dontInvert',
+                });
+                if (result && result.data) {
+                    rawValue = result.data.trim();
+                }
+            }
+
+            if (rawValue) {
+                const success = await handleScannedValue(rawValue);
+                if (success) {
+                    stopScanner();
+                    return;
                 }
             }
         } catch {
@@ -379,13 +402,16 @@
             showFeedback('Камера не поддерживается в этом браузере. Используйте ручной ввод кода.');
             return;
         }
-        if (!('BarcodeDetector' in window)) {
+        if (!('BarcodeDetector' in window) && !window.jsQR) {
             showFeedback('Сканирование QR не поддерживается в этом браузере. Используйте ручной ввод кода.');
             return;
         }
 
         try {
-            detector = new BarcodeDetector({ formats: ['qr_code'] });
+            detector = null;
+            if ('BarcodeDetector' in window) {
+                detector = new BarcodeDetector({ formats: ['qr_code'] });
+            }
             stream = await navigator.mediaDevices.getUserMedia({
                 video: { facingMode: { ideal: 'environment' } },
                 audio: false,
