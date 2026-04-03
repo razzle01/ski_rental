@@ -3,6 +3,7 @@ from django.core.exceptions import ValidationError
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
+from config.authz import manager_required
 from rentals.models import RentalItem
 
 from .forms import InventoryCreateForm, InventoryEditForm
@@ -91,6 +92,7 @@ def inventory_to_available(request, pk):
 
 
 @require_POST
+@manager_required
 def inventory_write_off(request, pk):
     try:
         write_off_item(pk)

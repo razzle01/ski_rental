@@ -10,11 +10,26 @@
     <nav class="navbar navbar-expand-lg navbar-dark bg-dark mb-4">
         <div class="container">
             <a class="navbar-brand" href="/rentals/">Ski Rental</a>
+            <div class="navbar-nav me-auto">
+                {% if request.user.is_authenticated %}
+                    <a class="nav-link {% if request.path|slice:':11' == '/inventory/' %}active{% endif %}" href="/inventory/">Инвентарь</a>
+                    <a class="nav-link {% if request.path|slice:':11' == '/customers/' %}active{% endif %}" href="/customers/">Клиенты</a>
+                    <a class="nav-link {% if request.path|slice:':9' == '/rentals/' %}active{% endif %}" href="/rentals/">Аренды</a>
+                    {% if can_view_analytics %}
+                        <a class="nav-link {% if request.path|slice:':11' == '/analytics/' %}active{% endif %}" href="/analytics/">Аналитика</a>
+                    {% endif %}
+                {% endif %}
+            </div>
             <div class="navbar-nav">
-                <a class="nav-link {% if request.path|slice:':11' == '/inventory/' %}active{% endif %}" href="/inventory/">Инвентарь</a>
-                <a class="nav-link {% if request.path|slice:':11' == '/customers/' %}active{% endif %}" href="/customers/">Клиенты</a>
-                <a class="nav-link {% if request.path|slice:':9' == '/rentals/' %}active{% endif %}" href="/rentals/">Аренды</a>
-                <a class="nav-link {% if request.path|slice:':11' == '/analytics/' %}active{% endif %}" href="/analytics/">Аналитика</a>
+                {% if request.user.is_authenticated %}
+                    <span class="navbar-text text-light me-2">{{ request.user.username }}</span>
+                    <form method="post" action="{% url 'logout' %}">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-outline-light btn-sm">Выйти</button>
+                    </form>
+                {% else %}
+                    <a class="nav-link" href="{% url 'login' %}">Войти</a>
+                {% endif %}
             </div>
         </div>
     </nav>

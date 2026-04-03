@@ -110,11 +110,13 @@
                 </form>
             {% endif %}
 
-            {% if item.status == 'available' or item.status == 'service' %}
-                <form method="post" action="{% url 'inventory_write_off' item.id %}" onsubmit="return confirm('Подтвердите списание: предмет будет переведён в статус «Списан». Продолжить?');">
-                    {% csrf_token %}
-                    <button type="submit" class="btn write-off-btn">Списать</button>
-                </form>
+            {% if can_write_off_inventory %}
+                {% if item.status == 'available' or item.status == 'service' %}
+                    <form method="post" action="{% url 'inventory_write_off' item.id %}" onsubmit="return confirm('Подтвердите списание: предмет будет переведён в статус «Списан». Продолжить?');">
+                        {% csrf_token %}
+                        <button type="submit" class="btn write-off-btn">Списать</button>
+                    </form>
+                {% endif %}
             {% endif %}
         </div>
     </div>

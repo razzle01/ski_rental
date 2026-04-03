@@ -1,7 +1,24 @@
 from django.contrib import admin
+from django.contrib.auth import views as auth_views
+from django.shortcuts import redirect
 from django.urls import path, include
 
+
+def _admin_superuser_only(request):
+    return request.user.is_active and request.user.is_superuser
+
+
+admin.site.has_permission = _admin_superuser_only
+
+
 urlpatterns = [
+    path('', lambda request: redirect('rental_list')),
+    path(
+        'login/',
+        auth_views.LoginView.as_view(template_name='registration/login.html', redirect_authenticated_user=True),
+        name='login',
+    ),
+    path('logout/', auth_views.LogoutView.as_view(), name='logout'),
     path('admin/', admin.site.urls),
     path('inventory/', include('inventory.urls')),
     path('customers/', include('customers.urls')),
