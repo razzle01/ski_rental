@@ -6,7 +6,7 @@ from .authz import has_employee_access
 
 
 class InternalAccessMiddleware:
-    INTERNAL_PREFIXES = ('/inventory/', '/customers/', '/rentals/', '/analytics/')
+    INTERNAL_PREFIXES = ('/inventory/', '/customers/', '/rentals/', '/analytics/', '/staff/')
 
     def __init__(self, get_response):
         self.get_response = get_response

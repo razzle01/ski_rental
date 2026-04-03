@@ -35,6 +35,46 @@ def can_write_off_inventory(user):
     return is_manager(user)
 
 
+def can_manage_staff_section(user):
+    return is_manager(user)
+
+
+def get_business_role(user):
+    if not user or not user.is_authenticated:
+        return None
+    if user.is_superuser:
+        return 'superuser'
+    if _in_group(user, ROLE_MANAGER):
+        return ROLE_MANAGER
+    if _in_group(user, ROLE_EMPLOYEE):
+        return ROLE_EMPLOYEE
+    return None
+
+
+def get_assignable_roles(actor):
+    if not actor.is_authenticated:
+        return ()
+    if actor.is_superuser:
+        return (ROLE_EMPLOYEE, ROLE_MANAGER)
+    if _in_group(actor, ROLE_MANAGER):
+        return (ROLE_EMPLOYEE,)
+    return ()
+
+
+def can_manage_staff_target(actor, target):
+    if not can_manage_staff_section(actor):
+        return False
+
+    if target.is_superuser:
+        return False
+
+    target_role = get_business_role(target)
+    if actor.is_superuser:
+        return target_role in {ROLE_EMPLOYEE, ROLE_MANAGER}
+
+    return target_role == ROLE_EMPLOYEE
+
+
 def employee_required(view_func):
     @wraps(view_func)
     @login_required
@@ -52,6 +92,17 @@ def manager_required(view_func):
     def _wrapped(request, *args, **kwargs):
         if not is_manager(request.user):
             raise PermissionDenied('У вас нет прав для выполнения этого действия.')
+        return view_func(request, *args, **kwargs)
+
+    return _wrapped
+
+
+def staff_management_required(view_func):
+    @wraps(view_func)
+    @login_required
+    def _wrapped(request, *args, **kwargs):
+        if not can_manage_staff_section(request.user):
+            raise PermissionDenied('У вас нет доступа к разделу управления сотрудниками.')
         return view_func(request, *args, **kwargs)
 
     return _wrapped

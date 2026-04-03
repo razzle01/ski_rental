@@ -41,6 +41,7 @@ INSTALLED_APPS = [
     'inventory',
     'rentals',
     'analytics_app',
+    'staff',
     'django_extensions'
 ]
 

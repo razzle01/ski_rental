@@ -24,4 +24,5 @@ urlpatterns = [
     path('customers/', include('customers.urls')),
     path('rentals/', include('rentals.urls')),
     path('analytics/', include('analytics_app.urls')),
+    path('staff/', include('staff.urls')),
 ]

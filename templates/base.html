@@ -18,6 +18,9 @@
                     {% if can_view_analytics %}
                         <a class="nav-link {% if request.path|slice:':11' == '/analytics/' %}active{% endif %}" href="/analytics/">Аналитика</a>
                     {% endif %}
+                    {% if can_manage_staff_section %}
+                        <a class="nav-link {% if request.path|slice:':7' == '/staff/' %}active{% endif %}" href="/staff/">Сотрудники</a>
+                    {% endif %}
                 {% endif %}
             </div>
             <div class="navbar-nav">
