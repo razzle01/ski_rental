@@ -31,6 +31,15 @@
                 </select>
             </div>
             <div class="col-md-2">
+                <label class="form-label">Пол</label>
+                <select name="sex" class="form-select">
+                    <option value="">Все</option>
+                    {% for code, label in filter_options.sex %}
+                        <option value="{{ code }}" {% if filters.sex == code %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
                 <label class="form-label">Цена за сутки: от</label>
                 <input type="number" name="price_min" value="{{ filters.price_min }}" class="form-control" min="0" step="0.01">
             </div>
@@ -61,6 +70,7 @@
             <thead class="table-light">
                 <tr>
                     <th>Тип</th>
+                    <th>Пол</th>
                     <th>Бренд</th>
                     <th>Модель</th>
                     <th>Размер</th>
@@ -73,6 +83,7 @@
                 {% for item in items %}
                     <tr>
                         <td>{{ item.get_kind_display }}</td>
+                        <td>{{ item.get_sex_display }}</td>
                         <td>{{ item.brand|default:"—" }}</td>
                         <td>{{ item.model }}</td>
                         <td>{{ item.size|default:"—" }}</td>
@@ -94,7 +105,7 @@
                     </tr>
                 {% empty %}
                     <tr>
-                        <td colspan="7" class="text-center text-muted">Инвентарь не найден</td>
+                        <td colspan="8" class="text-center text-muted">Инвентарь не найден</td>
                     </tr>
                 {% endfor %}
             </tbody>

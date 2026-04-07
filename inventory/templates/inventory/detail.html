@@ -48,6 +48,10 @@
                     <td>{{ item.brand|default:"—" }}</td>
                 </tr>
                 <tr>
+                    <th>Пол</th>
+                    <td>{{ item.get_sex_display }}</td>
+                </tr>
+                <tr>
                     <th>Модель</th>
                     <td>{{ item.model }}</td>
                 </tr>

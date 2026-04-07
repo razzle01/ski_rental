@@ -17,12 +17,14 @@ def inventory_list(request):
     filters = {
         'q': request.GET.get('q', ''),
         'kind': request.GET.get('kind', ''),
+        'sex': request.GET.get('sex', ''),
         'price_min': request.GET.get('price_min', ''),
         'price_max': request.GET.get('price_max', ''),
         'status': request.GET.get('status', ''),
     }
     filter_options = {
         'kind': InventoryItem.TYPE_CHOICES,
+        'sex': InventoryItem.SEX_CHOICES,
         'status': [
             ('available', 'Доступно'),
             ('rented', 'В аренде'),

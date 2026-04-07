@@ -19,6 +19,13 @@ class InventoryBaseForm(forms.ModelForm):
         widget=forms.TextInput(attrs={'class': 'form-control'}),
         error_messages={'required': 'Введите бренд.'},
     )
+    sex = forms.ChoiceField(
+        label='Пол',
+        choices=InventoryItem.SEX_CHOICES,
+        required=True,
+        widget=forms.Select(attrs={'class': 'form-select'}),
+        error_messages={'required': 'Выберите пол.'},
+    )
     model = forms.CharField(
         label='Модель',
         required=True,
@@ -45,7 +52,7 @@ class InventoryBaseForm(forms.ModelForm):
 
     class Meta:
         model = InventoryItem
-        fields = ['kind', 'brand', 'model', 'size', 'price_day']
+        fields = ['kind', 'sex', 'brand', 'model', 'size', 'price_day']
 
 
 class InventoryCreateForm(InventoryBaseForm):

@@ -312,6 +312,15 @@ class InventoryStatusFilterTests(TestCase):
             status='written_off',
             price_day=100,
         )
+        self.female_item = InventoryItem.objects.create(
+            kind='ski',
+            sex='female',
+            brand='Head',
+            model='Joy',
+            size='160',
+            status='available',
+            price_day=100,
+        )
 
     def test_status_filter_returns_written_off_items(self):
         items = get_filtered_inventory({'status': 'written_off'})
@@ -328,10 +337,17 @@ class InventoryStatusFilterTests(TestCase):
         self.assertIn(self.available_item, items)
         self.assertNotIn(self.written_off_item, items)
 
+    def test_sex_filter_returns_only_selected_sex(self):
+        items = get_filtered_inventory({'sex': 'female'})
+        self.assertIn(self.female_item, items)
+        self.assertNotIn(self.available_item, items)
+        self.assertNotIn(self.written_off_item, items)
+
     def test_price_range_filters(self):
         items = get_filtered_inventory({'price_min': '90', 'price_max': '110'})
         self.assertIn(self.available_item, items)
         self.assertIn(self.written_off_item, items)
+        self.assertIn(self.female_item, items)
 
         items = get_filtered_inventory({'price_min': '105'})
         self.assertNotIn(self.available_item, items)
@@ -372,6 +388,7 @@ class InventoryTemplateBehaviorTests(TestCase):
         self.assertContains(response, 'Цена за сутки: от')
         self.assertContains(response, 'Цена за сутки: до')
         self.assertContains(response, 'name="kind"', html=False)
+        self.assertContains(response, 'name="sex"', html=False)
         self.assertContains(response, 'name="status"', html=False)
         self.assertNotContains(response, 'name="brand"', html=False)
         self.assertNotContains(response, 'name="model"', html=False)
