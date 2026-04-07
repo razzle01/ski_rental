@@ -323,6 +323,20 @@ class InventoryStatusFilterTests(TestCase):
         self.assertIn(self.available_item, items)
         self.assertIn(self.written_off_item, items)
 
+    def test_kind_filter_returns_only_selected_kind(self):
+        items = get_filtered_inventory({'kind': 'ski'})
+        self.assertIn(self.available_item, items)
+        self.assertNotIn(self.written_off_item, items)
+
+    def test_price_range_filters(self):
+        items = get_filtered_inventory({'price_min': '90', 'price_max': '110'})
+        self.assertIn(self.available_item, items)
+        self.assertIn(self.written_off_item, items)
+
+        items = get_filtered_inventory({'price_min': '105'})
+        self.assertNotIn(self.available_item, items)
+        self.assertNotIn(self.written_off_item, items)
+
 
 class InventoryTemplateBehaviorTests(TestCase):
     def test_inventory_list_has_no_service_status_actions(self):
@@ -340,6 +354,29 @@ class InventoryTemplateBehaviorTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertNotContains(response, reverse('inventory_to_service', args=[item.id]))
         self.assertNotContains(response, reverse('inventory_to_available', args=[item.id]))
+
+    def test_inventory_list_renders_unified_filter_block(self):
+        InventoryItem.objects.create(
+            kind='ski',
+            brand='Atomic',
+            model='Redster',
+            size='170',
+            status='available',
+            price_day=100,
+        )
+
+        response = self.client.get(reverse('inventory_list'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Поиск')
+        self.assertContains(response, 'Цена за сутки: от')
+        self.assertContains(response, 'Цена за сутки: до')
+        self.assertContains(response, 'name="kind"', html=False)
+        self.assertContains(response, 'name="status"', html=False)
+        self.assertNotContains(response, 'name="brand"', html=False)
+        self.assertNotContains(response, 'name="model"', html=False)
+        self.assertNotContains(response, 'name="size"', html=False)
+        self.assertNotContains(response, '⏷')
 
     def test_inventory_detail_write_off_has_confirmation(self):
         item = InventoryItem.objects.create(

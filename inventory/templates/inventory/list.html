@@ -16,29 +16,44 @@
 
 <form method="get" class="card shadow-sm mb-3">
     <div class="card-body">
-        <div class="row g-3 align-items-end">
-            <div class="col-md-6">
+        <div class="row g-3">
+            <div class="col-md-4">
                 <label class="form-label">Поиск</label>
-                <input type="text" name="q" value="{{ filters.q }}" class="form-control" placeholder="Поиск по типу, бренду, модели или размеру">
+                <input type="text" name="q" value="{{ filters.q }}" class="form-control" placeholder="Тип, бренд, модель или размер">
             </div>
-            <div class="col-md-auto">
-                <button type="submit" class="btn btn-primary">Найти</button>
-                <a href="{% url 'inventory_list' %}" class="btn btn-outline-secondary">Сбросить</a>
+            <div class="col-md-2">
+                <label class="form-label">Тип</label>
+                <select name="kind" class="form-select">
+                    <option value="">Все</option>
+                    {% for code, label in filter_options.kind %}
+                        <option value="{{ code }}" {% if filters.kind == code %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label">Цена за сутки: от</label>
+                <input type="number" name="price_min" value="{{ filters.price_min }}" class="form-control" min="0" step="0.01">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label">Цена за сутки: до</label>
+                <input type="number" name="price_max" value="{{ filters.price_max }}" class="form-control" min="0" step="0.01">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label">Статус</label>
+                <select name="status" class="form-select">
+                    <option value="">Все</option>
+                    {% for value, label in filter_options.status %}
+                        <option value="{{ value }}" {% if filters.status == value %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
             </div>
         </div>
-        {% if filters.status %}
-            <input type="hidden" name="status" value="{{ filters.status }}">
-        {% endif %}
+        <div class="d-flex gap-2 mt-3">
+            <button type="submit" class="btn btn-primary">Применить</button>
+            <a href="{% url 'inventory_list' %}" class="btn btn-outline-secondary">Сбросить</a>
+        </div>
     </div>
 </form>
-
-<div class="mb-3">
-    <a class="btn btn-outline-secondary btn-sm" href="{% url 'inventory_list' %}{% if filters.q %}?q={{ filters.q|urlencode }}{% endif %}">Все статусы</a>
-    <a class="btn btn-outline-success btn-sm" href="{% url 'inventory_list' %}?status=available{% if filters.q %}&q={{ filters.q|urlencode }}{% endif %}">Доступно</a>
-    <a class="btn btn-outline-primary btn-sm" href="{% url 'inventory_list' %}?status=rented{% if filters.q %}&q={{ filters.q|urlencode }}{% endif %}">В аренде</a>
-    <a class="btn btn-outline-warning btn-sm" href="{% url 'inventory_list' %}?status=service{% if filters.q %}&q={{ filters.q|urlencode }}{% endif %}">Сервис</a>
-    <a class="btn btn-outline-dark btn-sm" href="{% url 'inventory_list' %}?status=written_off{% if filters.q %}&q={{ filters.q|urlencode }}{% endif %}">Списано</a>
-</div>
 
 <div class="card shadow-sm">
     <div class="table-responsive">

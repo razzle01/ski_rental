@@ -16,9 +16,29 @@ def inventory_list(request):
     items = get_filtered_inventory(request.GET)
     filters = {
         'q': request.GET.get('q', ''),
+        'kind': request.GET.get('kind', ''),
+        'price_min': request.GET.get('price_min', ''),
+        'price_max': request.GET.get('price_max', ''),
         'status': request.GET.get('status', ''),
     }
-    return render(request, 'inventory/list.html', {'items': items, 'filters': filters})
+    filter_options = {
+        'kind': InventoryItem.TYPE_CHOICES,
+        'status': [
+            ('available', 'Доступно'),
+            ('rented', 'В аренде'),
+            ('service', 'Сервис'),
+            ('written_off', 'Списан'),
+        ],
+    }
+    return render(
+        request,
+        'inventory/list.html',
+        {
+            'items': items,
+            'filters': filters,
+            'filter_options': filter_options,
+        },
+    )
 
 
 def inventory_create(request):
