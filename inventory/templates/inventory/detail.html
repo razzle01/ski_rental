@@ -60,6 +60,16 @@
                     <td>{{ item.size|default:"—" }}</td>
                 </tr>
                 <tr>
+                    <th>Изображение</th>
+                    <td>
+                        {% if item.image_url %}
+                            <a href="{{ item.image_url }}" target="_blank" rel="noopener noreferrer">Открыть изображение</a>
+                        {% else %}
+                            —
+                        {% endif %}
+                    </td>
+                </tr>
+                <tr>
                     <th>Цена за сутки</th>
                     <td>{{ item.price_day }} ₽</td>
                 </tr>
@@ -83,6 +93,17 @@
                 </tr>
             </tbody>
         </table>
+    </div>
+</div>
+
+<div class="card shadow-sm mb-4">
+    <div class="card-body">
+        <h2 class="h5 mb-3">Фото предмета</h2>
+        {% if item.image_url %}
+            <img src="{{ item.image_url }}" alt="Фото предмета {{ item.id }}" class="img-fluid rounded border" style="max-height: 380px; object-fit: cover;">
+        {% else %}
+            <p class="text-muted mb-0">Изображение не задано.</p>
+        {% endif %}
     </div>
 </div>
 

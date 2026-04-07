@@ -427,3 +427,5 @@ class InventoryTemplateBehaviorTests(TestCase):
         self.assertContains(response, item.inventory_code)
         self.assertNotContains(response, str(item.qr_token))
         self.assertContains(response, 'data:image/png;base64,')
+        self.assertContains(response, 'Фото предмета')
+        self.assertContains(response, item.image_url)

@@ -38,6 +38,12 @@ class InventoryBaseForm(forms.ModelForm):
         widget=forms.TextInput(attrs={'class': 'form-control'}),
         error_messages={'required': 'Введите размер.'},
     )
+    image_url = forms.URLField(
+        label='Ссылка на изображение',
+        required=False,
+        widget=forms.URLInput(attrs={'class': 'form-control', 'placeholder': 'https://...'}),
+        error_messages={'invalid': 'Введите корректную ссылку на изображение.'},
+    )
     price_day = forms.DecimalField(
         label='Цена за сутки',
         required=True,
@@ -52,7 +58,7 @@ class InventoryBaseForm(forms.ModelForm):
 
     class Meta:
         model = InventoryItem
-        fields = ['kind', 'sex', 'brand', 'model', 'size', 'price_day']
+        fields = ['kind', 'sex', 'brand', 'model', 'size', 'image_url', 'price_day']
 
 
 class InventoryCreateForm(InventoryBaseForm):
