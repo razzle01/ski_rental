@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+
+{% block title %}Выручка за {{ day|date:"d.m.Y" }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h2 mb-0">Выручка за {{ day|date:"d.m.Y" }}</h1>
+    <a href="{% url 'analytics_dashboard' %}" class="btn btn-secondary">Назад</a>
+</div>
+
+<div class="card shadow-sm mb-3">
+    <div class="card-body py-2">
+        <span class="text-muted small">Итого за день:</span>
+        <span class="fs-5 fw-semibold ms-2">{{ total }} ₽</span>
+        <span class="text-muted small ms-3">{{ rentals|length }} аренд</span>
+    </div>
+</div>
+
+<div class="card shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-striped table-hover mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>№</th>
+                    <th>Клиент</th>
+                    <th>Телефон</th>
+                    <th>Предметы</th>
+                    <th>Закрыта</th>
+                    <th>Сумма</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in rentals %}
+                    <tr>
+                        <td>#{{ r.id }}</td>
+                        <td>{{ r.customer.name }}</td>
+                        <td>{{ r.customer.full_phone }}</td>
+                        <td>
+                            {% for ri in r.rentalitem_set.all %}
+                                <span class="badge bg-secondary me-1">{{ ri.item.kind }} {{ ri.item.brand }} {{ ri.item.size }}</span>
+                            {% endfor %}
+                        </td>
+                        <td>{% if r.end_at %}{{ r.end_at|date:"H:i" }}{% else %}—{% endif %}</td>
+                        <td>{% if r.total_price is not None %}{{ r.total_price }} ₽{% else %}—{% endif %}</td>
+                        <td>
+                            <a class="btn btn-outline-primary btn-sm" href="{% url 'rental_detail' r.id %}">Открыть</a>
+                        </td>
+                    </tr>
+                {% empty %}
+                    <tr>
+                        <td colspan="7" class="text-center text-muted">Закрытых аренд в этот день нет</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

@@ -96,9 +96,19 @@
     <div class="col-lg-7">
         <div class="card shadow-sm">
             <div class="card-body">
-                <h2 class="h5 mb-3">Выручка по дням (последние 14 дней)</h2>
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h2 class="h5 mb-0">Выручка по дням</h2>
+                    <form method="get" class="d-flex align-items-center gap-2">
+                        <label class="form-label mb-0 text-muted small">Период:</label>
+                        <select name="days" class="form-select form-select-sm" style="width: auto;" onchange="this.form.submit()">
+                            {% for d in allowed_days %}
+                                <option value="{{ d }}" {% if d == selected_days %}selected{% endif %}>{{ d }} дн.</option>
+                            {% endfor %}
+                        </select>
+                    </form>
+                </div>
                 <div class="table-responsive">
-                    <table class="table table-striped mb-0">
+                    <table class="table table-striped table-hover mb-0">
                         <thead>
                             <tr>
                                 <th>Дата</th>
@@ -107,8 +117,12 @@
                         </thead>
                         <tbody>
                             {% for row in daily_revenue %}
-                                <tr>
-                                    <td>{{ row.date|date:"d.m.Y" }}</td>
+                                <tr class="cursor-pointer" onclick="location.href='{% url 'analytics_day_detail' row.date|date:'Y-m-d' %}'">
+                                    <td>
+                                        <a href="{% url 'analytics_day_detail' row.date|date:'Y-m-d' %}" class="text-decoration-none text-body">
+                                            {{ row.date|date:"d.m.Y" }}
+                                        </a>
+                                    </td>
                                     <td>{{ row.revenue }} ₽</td>
                                 </tr>
                             {% empty %}
@@ -123,4 +137,8 @@
         </div>
     </div>
 </div>
+
+<style>
+.cursor-pointer { cursor: pointer; }
+</style>
 {% endblock %}

@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import date, timedelta
 from decimal import Decimal
 
 from django.db import models
@@ -86,7 +86,18 @@ def get_daily_revenue(days=14):
     return result
 
 
-def get_dashboard_data():
+def get_day_rentals(day: date):
+    rentals = (
+        Rental.objects.filter(status='closed', end_at__date=day)
+        .select_related('customer')
+        .prefetch_related('rentalitem_set__item')
+        .order_by('end_at')
+    )
+    return list(rentals)
+
+
+def get_dashboard_data(days: int = 14):
     data = get_dashboard_metrics()
-    data['daily_revenue'] = get_daily_revenue()
+    data['daily_revenue'] = get_daily_revenue(days=days)
+    data['selected_days'] = days
     return data
