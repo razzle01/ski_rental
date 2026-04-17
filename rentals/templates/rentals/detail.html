@@ -32,7 +32,7 @@
         <div class="card shadow-sm">
             <div class="card-body">
                 <h2 class="h5 mb-3">Информация об аренде</h2>
-                <p class="mb-2"><strong>Клиент:</strong> {{ rental.customer.name }} <a href="{% url 'customer_detail' rental.customer.pk %}" class="btn btn-sm btn-outline-secondary py-0 ms-1">Открыть</a></p>
+                <p class="mb-2"><strong>Клиент:</strong> {{ rental.customer.name }} <a href="{% url 'customer_detail' rental.customer.pk %}" class="btn btn-outline-primary btn-sm ms-1">Открыть</a></p>
                 <p class="mb-2"><strong>Телефон:</strong> {{ rental.customer.full_phone|default:rental.customer.phone }}</p>
                 <p class="mb-2"><strong>Залог:</strong> {{ rental.get_deposit_type_display }}</p>
                 {% if rental.status == 'open' %}
