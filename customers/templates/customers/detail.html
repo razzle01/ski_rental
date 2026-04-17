@@ -8,7 +8,11 @@
     <div class="d-flex gap-2">
         <a href="{% url 'rental_create' %}?customer_id={{ customer.id }}" class="btn btn-primary">Новая аренда</a>
         <a href="{% url 'customer_edit' customer.id %}" class="btn btn-outline-primary">Редактировать</a>
-        <a href="{% url 'customers_list' %}" class="btn btn-secondary">Назад</a>
+        {% if request.GET.from == 'rental' and request.GET.rental_id %}
+            <a href="{% url 'rental_detail' request.GET.rental_id %}?from=customer&customer_id={{ customer.id }}" class="btn btn-secondary">Назад</a>
+        {% else %}
+            <a href="{% url 'customers_list' %}" class="btn btn-secondary">Назад</a>
+        {% endif %}
     </div>
 </div>
 
