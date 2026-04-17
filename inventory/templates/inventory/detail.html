@@ -161,6 +161,7 @@
                             <th>Начало аренды</th>
                             <th>Конец аренды</th>
                             <th>Статус аренды</th>
+                            <th>Действия</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -172,6 +173,7 @@
                                 <td>{{ row.rental.start_at|date:"d.m.Y H:i" }}</td>
                                 <td>{% if row.rental.end_at %}{{ row.rental.end_at|date:"d.m.Y H:i" }}{% else %}—{% endif %}</td>
                                 <td>{% if row.rental.status == 'open' %}Открыта{% else %}Закрыта{% endif %}</td>
+                                <td><a href="{% url 'rental_detail' row.rental.id %}?from=inventory&item_id={{ item.id }}" class="btn btn-outline-primary btn-sm">Открыть</a></td>
                             </tr>
                         {% endfor %}
                     </tbody>

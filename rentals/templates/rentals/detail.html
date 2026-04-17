@@ -14,6 +14,8 @@
                 <a href="{% url 'customer_detail' customer_id %}" class="btn btn-secondary">Назад</a>
             {% elif from == 'analytics_day' and request.GET.date %}
                 <a href="{% url 'analytics_day_detail' request.GET.date %}" class="btn btn-secondary">Назад</a>
+            {% elif from == 'inventory' and request.GET.item_id %}
+                <a href="{% url 'inventory_detail' request.GET.item_id %}" class="btn btn-secondary">Назад</a>
             {% else %}
                 <a href="{% url 'rental_list' %}" class="btn btn-secondary">Назад</a>
             {% endif %}
