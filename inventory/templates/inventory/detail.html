@@ -24,7 +24,7 @@
     <h1 class="h2 mb-0">Предмет инвентаря</h1>
     <div class="d-flex gap-2">
         <a href="{% url 'inventory_edit' item.id %}" class="btn btn-primary">Редактировать</a>
-        <a href="{% url 'inventory_list' %}" class="btn btn-secondary">Назад</a>
+        <button type="button" onclick="history.back()" class="btn btn-secondary">Назад</button>
     </div>
 </div>
 
@@ -173,7 +173,7 @@
                                 <td>{{ row.rental.start_at|date:"d.m.Y H:i" }}</td>
                                 <td>{% if row.rental.end_at %}{{ row.rental.end_at|date:"d.m.Y H:i" }}{% else %}—{% endif %}</td>
                                 <td>{% if row.rental.status == 'open' %}Открыта{% else %}Закрыта{% endif %}</td>
-                                <td><a href="{% url 'rental_detail' row.rental.id %}?from=inventory&item_id={{ item.id }}" class="btn btn-outline-primary btn-sm">Открыть</a></td>
+                                <td><a href="{% url 'rental_detail' row.rental.id %}" class="btn btn-outline-primary btn-sm">Открыть</a></td>
                             </tr>
                         {% endfor %}
                     </tbody>

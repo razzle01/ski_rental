@@ -5,7 +5,7 @@
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-3">
     <h1 class="h2 mb-0">Выручка за {{ day|date:"d.m.Y" }}</h1>
-    <a href="{% url 'analytics_dashboard' %}" class="btn btn-secondary">Назад</a>
+    <button type="button" onclick="history.back()" class="btn btn-secondary">Назад</button>
 </div>
 
 <div class="card shadow-sm mb-3">
@@ -44,7 +44,7 @@
                         <td>{% if r.end_at %}{{ r.end_at|date:"H:i" }}{% else %}—{% endif %}</td>
                         <td>{% if r.total_price is not None %}{{ r.total_price }} ₽{% else %}—{% endif %}</td>
                         <td>
-                            <a class="btn btn-outline-primary btn-sm" href="{% url 'rental_detail' r.id %}?from=analytics_day&date={{ day|date:'Y-m-d' }}">Открыть</a>
+                            <a class="btn btn-outline-primary btn-sm" href="{% url 'rental_detail' r.id %}">Открыть</a>
                         </td>
                     </tr>
                 {% empty %}

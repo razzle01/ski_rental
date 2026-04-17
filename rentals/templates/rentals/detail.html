@@ -9,17 +9,7 @@
         {% if rental.status == 'open' %}
             <a href="{% url 'rental_edit' rental.id %}" class="btn btn-primary">Редактировать</a>
         {% endif %}
-        {% with customer_id=request.GET.customer_id from=request.GET.from %}
-            {% if from == 'customer' and customer_id %}
-                <a href="{% url 'customer_detail' customer_id %}" class="btn btn-secondary">Назад</a>
-            {% elif from == 'analytics_day' and request.GET.date %}
-                <a href="{% url 'analytics_day_detail' request.GET.date %}" class="btn btn-secondary">Назад</a>
-            {% elif from == 'inventory' and request.GET.item_id %}
-                <a href="{% url 'inventory_detail' request.GET.item_id %}" class="btn btn-secondary">Назад</a>
-            {% else %}
-                <a href="{% url 'rental_list' %}" class="btn btn-secondary">Назад</a>
-            {% endif %}
-        {% endwith %}
+        <button type="button" onclick="history.back()" class="btn btn-secondary">Назад</button>
     </div>
 </div>
 
@@ -34,7 +24,7 @@
         <div class="card shadow-sm">
             <div class="card-body">
                 <h2 class="h5 mb-3">Информация об аренде</h2>
-                <p class="mb-2"><strong>Клиент:</strong> {{ rental.customer.name }} <a href="{% url 'customer_detail' rental.customer.pk %}?from=rental&rental_id={{ rental.id }}" class="btn btn-outline-primary btn-sm ms-1">Открыть</a></p>
+                <p class="mb-2"><strong>Клиент:</strong> {{ rental.customer.name }} <a href="{% url 'customer_detail' rental.customer.pk %}" class="btn btn-outline-primary btn-sm ms-1">Открыть</a></p>
                 <p class="mb-2"><strong>Телефон:</strong> {{ rental.customer.full_phone|default:rental.customer.phone }}</p>
                 <p class="mb-2"><strong>Залог:</strong> {{ rental.get_deposit_type_display }}</p>
                 {% if rental.status == 'open' %}

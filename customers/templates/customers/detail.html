@@ -8,11 +8,7 @@
     <div class="d-flex gap-2">
         <a href="{% url 'rental_create' %}?customer_id={{ customer.id }}" class="btn btn-primary">Новая аренда</a>
         <a href="{% url 'customer_edit' customer.id %}" class="btn btn-outline-primary">Редактировать</a>
-        {% if request.GET.from == 'rental' and request.GET.rental_id %}
-            <a href="{% url 'rental_detail' request.GET.rental_id %}?from=customer&customer_id={{ customer.id }}" class="btn btn-secondary">Назад</a>
-        {% else %}
-            <a href="{% url 'customers_list' %}" class="btn btn-secondary">Назад</a>
-        {% endif %}
+        <button type="button" onclick="history.back()" class="btn btn-secondary">Назад</button>
     </div>
 </div>
 
@@ -68,7 +64,7 @@
                                 <td>{% if rental.status == 'open' %}Открыта{% else %}Закрыта{% endif %}</td>
                                 <td>{{ rental.get_deposit_type_display }}</td>
                                 <td>{% if rental.total_price is not None %}{{ rental.total_price }} ₽{% else %}—{% endif %}</td>
-                                <td><a href="{% url 'rental_detail' rental.id %}?from=customer&customer_id={{ customer.id }}" class="btn btn-outline-primary btn-sm">Открыть</a></td>
+                                <td><a href="{% url 'rental_detail' rental.id %}" class="btn btn-outline-primary btn-sm">Открыть</a></td>
                             </tr>
                         {% endfor %}
                     </tbody>
