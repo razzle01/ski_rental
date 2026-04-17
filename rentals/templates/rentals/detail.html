@@ -89,9 +89,12 @@
                                 {{ rental_item.item.kind }} {{ rental_item.item.brand }} {{ rental_item.item.model }} {{ rental_item.item.size }}
                                 <span class="text-muted">· {{ rental_item.item.price_day }} ₽/сутки</span>
                             </span>
-                            {% if rental_item.return_state == 'service' %}
-                                <span class="text-muted">В сервисе</span>
-                            {% endif %}
+                            <div class="d-flex align-items-center gap-2">
+                                {% if rental_item.return_state == 'service' %}
+                                    <span class="text-muted">В сервисе</span>
+                                {% endif %}
+                                <a href="{% url 'inventory_detail' rental_item.item.id %}" class="btn btn-outline-primary btn-sm">Открыть</a>
+                            </div>
                         </div>
                     {% empty %}
                         <div class="list-group-item px-0 text-muted">Инвентарь не выбран</div>
