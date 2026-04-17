@@ -9,9 +9,11 @@
         {% if rental.status == 'open' %}
             <a href="{% url 'rental_edit' rental.id %}" class="btn btn-primary">Редактировать</a>
         {% endif %}
-        {% with customer_id=request.GET.customer_id %}
-            {% if request.GET.from == 'customer' and customer_id %}
+        {% with customer_id=request.GET.customer_id from=request.GET.from %}
+            {% if from == 'customer' and customer_id %}
                 <a href="{% url 'customer_detail' customer_id %}" class="btn btn-secondary">Назад</a>
+            {% elif from == 'analytics_day' and request.GET.date %}
+                <a href="{% url 'analytics_day_detail' request.GET.date %}" class="btn btn-secondary">Назад</a>
             {% else %}
                 <a href="{% url 'rental_list' %}" class="btn btn-secondary">Назад</a>
             {% endif %}
