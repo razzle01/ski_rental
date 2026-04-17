@@ -3,7 +3,12 @@
 {% block title %}Аналитика{% endblock %}
 
 {% block content %}
-<h1 class="h2 mb-3">Аналитика</h1>
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h2 mb-0">Аналитика</h1>
+    <a href="{% url 'analytics_export' %}?days={{ selected_days }}" class="btn btn-outline-success">
+        Выгрузить отчёт (.xlsx)
+    </a>
+</div>
 
 <div class="row g-4 mb-4">
     <div class="col-md-6 col-xl-3">
