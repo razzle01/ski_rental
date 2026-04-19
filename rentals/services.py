@@ -337,38 +337,6 @@ def create_rental_with_customer_data(*, customer_data, deposit_type, start_at, s
     return rental
 
 
-def add_item_to_open_rental_by_qr(rental_id, qr_value):
-    with transaction.atomic():
-        rental = Rental.objects.select_for_update().filter(pk=rental_id).first()
-        if rental is None:
-            raise ValidationError('Аренда не найдена.')
-
-        if rental.status != 'open':
-            raise ValidationError('Редактировать можно только открытую аренду.')
-
-        qr_item = resolve_inventory_item_from_scan_value(qr_value)
-        item = InventoryItem.objects.select_for_update().filter(pk=qr_item.pk).first()
-        if item is None:
-            raise ValidationError('Предмет не найден.')
-
-        if RentalItem.objects.filter(rental_id=rental_id, item_id=item.id).exists():
-            raise ValidationError('Этот предмет уже добавлен в аренду.')
-
-        if item.status == 'rented':
-            raise ValidationError('Предмет уже находится в аренде.')
-        if item.status == 'service':
-            raise ValidationError('Предмет находится в сервисе и недоступен для аренды.')
-        if item.status == 'written_off':
-            raise ValidationError('Предмет списан и недоступен для аренды.')
-        if item.status != 'available':
-            raise ValidationError('Предмет недоступен для аренды.')
-
-        rental_item = RentalItem.objects.create(rental_id=rental_id, item=item)
-        item.status = 'rented'
-        item.save(update_fields=['status'])
-
-    return rental_item
-
 
 def mark_item_service(rental_id, item_id):
     with transaction.atomic():

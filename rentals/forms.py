@@ -196,19 +196,3 @@ class RentalEditForm(forms.ModelForm):
         start_at = self.cleaned_data['start_at']
         validate_rental_start(start_at)
         return start_at
-
-
-class RentalAddItemByQrForm(forms.Form):
-    qr_scan_value = forms.CharField(
-        required=True,
-        label='Код инвентаря или QR',
-        widget=forms.TextInput(
-            attrs={
-                'id': 'id_qr_scan_value',
-                'class': 'form-control',
-                'placeholder': 'Введите 6-значный код или отсканируйте QR',
-                'autocomplete': 'off',
-            }
-        ),
-        error_messages={'required': 'Введите код инвентаря.'},
-    )

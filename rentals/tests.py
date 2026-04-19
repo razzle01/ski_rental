@@ -12,7 +12,6 @@ from inventory.models import InventoryItem
 from rentals.forms import RentalForm
 from rentals.models import Rental, RentalItem
 from rentals.services import (
-    add_item_to_open_rental_by_qr,
     cancel_rental,
     calculate_charge_breakdown,
     calculate_total_price,
@@ -435,66 +434,6 @@ class PricingServiceTests(TestCase):
         with self.assertRaisesMessage(ValidationError, 'Предмет по QR-коду не найден.'):
             resolve_inventory_item_by_qr(str(uuid4()))
 
-    def test_add_item_to_open_rental_by_qr_adds_available_item(self):
-        rental = Rental.objects.create(
-            customer=self.customer,
-            deposit_type='passport',
-            start_at=self._aware(2026, 2, 24, 10, 0),
-            status='open',
-        )
-        available_item = InventoryItem.objects.create(
-            kind='helmet',
-            brand='Smith',
-            model='Level',
-            size='L',
-            status='available',
-            price_day=Decimal('300.00'),
-        )
-
-        add_item_to_open_rental_by_qr(rental.id, str(available_item.qr_token))
-
-        self.assertTrue(RentalItem.objects.filter(rental=rental, item=available_item).exists())
-        available_item.refresh_from_db()
-        self.assertEqual(available_item.status, 'rented')
-
-    def test_add_item_to_open_rental_by_qr_rejects_duplicate_item(self):
-        rental = Rental.objects.create(
-            customer=self.customer,
-            deposit_type='passport',
-            start_at=self._aware(2026, 2, 24, 10, 0),
-            status='open',
-        )
-        item = InventoryItem.objects.create(
-            kind='helmet',
-            brand='Smith',
-            model='Level',
-            size='L',
-            status='rented',
-            price_day=Decimal('300.00'),
-        )
-        RentalItem.objects.create(rental=rental, item=item)
-
-        with self.assertRaisesMessage(ValidationError, 'Этот предмет уже добавлен в аренду.'):
-            add_item_to_open_rental_by_qr(rental.id, str(item.qr_token))
-
-    def test_add_item_to_open_rental_by_qr_rejects_non_open_rental(self):
-        rental = Rental.objects.create(
-            customer=self.customer,
-            deposit_type='passport',
-            start_at=self._aware(2026, 2, 24, 10, 0),
-            status='closed',
-        )
-        available_item = InventoryItem.objects.create(
-            kind='helmet',
-            brand='Smith',
-            model='Level',
-            size='L',
-            status='available',
-            price_day=Decimal('300.00'),
-        )
-
-        with self.assertRaisesMessage(ValidationError, 'Редактировать можно только открытую аренду.'):
-            add_item_to_open_rental_by_qr(rental.id, str(available_item.qr_token))
 
 
 class RentalCloseViewTests(TestCase):
@@ -736,105 +675,6 @@ class RentalEditViewTests(TestCase):
         self.assertRedirects(response, reverse('rental_detail', args=[self.rental.pk]))
         self.assertTrue(RentalItem.objects.filter(rental=self.rental, item=self.item2).exists())
 
-    def test_add_item_by_qr_view_adds_available_item(self):
-        item3 = InventoryItem.objects.create(
-            kind='helmet',
-            brand='Uvex',
-            model='Race',
-            size='M',
-            status='available',
-            price_day=Decimal('350.00'),
-        )
-
-        response = self.client.post(
-            reverse('rental_item_add_by_qr', args=[self.rental.pk]),
-            data={'qr_scan_value': str(item3.qr_token)},
-            follow=True,
-        )
-
-        self.assertRedirects(response, reverse('rental_edit', args=[self.rental.pk]))
-        self.assertTrue(RentalItem.objects.filter(rental=self.rental, item=item3).exists())
-        item3.refresh_from_db()
-        self.assertEqual(item3.status, 'rented')
-
-    def test_add_item_by_qr_view_rejects_invalid_token(self):
-        response = self.client.post(
-            reverse('rental_item_add_by_qr', args=[self.rental.pk]),
-            data={'qr_scan_value': 'bad-token'},
-            follow=True,
-        )
-
-        self.assertRedirects(response, reverse('rental_edit', args=[self.rental.pk]))
-        messages = list(response.context['messages'])
-        self.assertTrue(any('Не удалось распознать QR-токен предмета.' in str(message) for message in messages))
-
-    def test_add_item_by_qr_view_rejects_service_and_written_off_items(self):
-        service_item = InventoryItem.objects.create(
-            kind='helmet',
-            brand='Service',
-            model='X',
-            size='L',
-            status='service',
-            price_day=Decimal('300.00'),
-        )
-        written_off_item = InventoryItem.objects.create(
-            kind='poles',
-            brand='Old',
-            model='Y',
-            size='120',
-            status='written_off',
-            price_day=Decimal('200.00'),
-        )
-
-        service_response = self.client.post(
-            reverse('rental_item_add_by_qr', args=[self.rental.pk]),
-            data={'qr_scan_value': str(service_item.qr_token)},
-            follow=True,
-        )
-        written_off_response = self.client.post(
-            reverse('rental_item_add_by_qr', args=[self.rental.pk]),
-            data={'qr_scan_value': str(written_off_item.qr_token)},
-            follow=True,
-        )
-
-        service_messages = list(service_response.context['messages'])
-        written_off_messages = list(written_off_response.context['messages'])
-        self.assertTrue(any('Предмет находится в сервисе' in str(message) for message in service_messages))
-        self.assertTrue(any('Предмет списан' in str(message) for message in written_off_messages))
-
-    def test_add_item_by_qr_view_rejects_duplicate_item(self):
-        response = self.client.post(
-            reverse('rental_item_add_by_qr', args=[self.rental.pk]),
-            data={'qr_scan_value': f'inventory:{self.item1.qr_token}'},
-            follow=True,
-        )
-
-        self.assertRedirects(response, reverse('rental_edit', args=[self.rental.pk]))
-        messages = list(response.context['messages'])
-        self.assertTrue(any('Этот предмет уже добавлен в аренду.' in str(message) for message in messages))
-
-    def test_add_item_by_qr_view_is_blocked_for_non_open_rental(self):
-        self.rental.status = 'closed'
-        self.rental.save(update_fields=['status'])
-        item3 = InventoryItem.objects.create(
-            kind='helmet',
-            brand='Uvex',
-            model='Race',
-            size='M',
-            status='available',
-            price_day=Decimal('350.00'),
-        )
-
-        response = self.client.post(
-            reverse('rental_item_add_by_qr', args=[self.rental.pk]),
-            data={'qr_scan_value': str(item3.qr_token)},
-            follow=True,
-        )
-
-        self.assertRedirects(response, reverse('rental_detail', args=[self.rental.pk]))
-        self.assertFalse(RentalItem.objects.filter(rental=self.rental, item=item3).exists())
-        messages = list(response.context['messages'])
-        self.assertTrue(any('Редактировать можно только открытую аренду.' in str(message) for message in messages))
 
 
 class RentalCreateFlowTests(TestCase):
