@@ -201,13 +201,14 @@ class RentalEditForm(forms.ModelForm):
 class RentalAddItemByQrForm(forms.Form):
     qr_scan_value = forms.CharField(
         required=True,
-        label='QR-токен',
+        label='Код инвентаря или QR',
         widget=forms.TextInput(
             attrs={
+                'id': 'id_qr_scan_value',
                 'class': 'form-control',
-                'placeholder': 'Сканируйте или вставьте QR-токен',
+                'placeholder': 'Введите 6-значный код или отсканируйте QR',
                 'autocomplete': 'off',
             }
         ),
-        error_messages={'required': 'Введите QR-токен предмета.'},
+        error_messages={'required': 'Введите код инвентаря.'},
     )

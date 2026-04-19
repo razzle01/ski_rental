@@ -346,10 +346,10 @@ def add_item_to_open_rental_by_qr(rental_id, qr_value):
         if rental.status != 'open':
             raise ValidationError('Редактировать можно только открытую аренду.')
 
-        qr_item = resolve_inventory_item_by_qr(qr_value)
+        qr_item = resolve_inventory_item_from_scan_value(qr_value)
         item = InventoryItem.objects.select_for_update().filter(pk=qr_item.pk).first()
         if item is None:
-            raise ValidationError('Предмет по QR-коду не найден.')
+            raise ValidationError('Предмет не найден.')
 
         if RentalItem.objects.filter(rental_id=rental_id, item_id=item.id).exists():
             raise ValidationError('Этот предмет уже добавлен в аренду.')
