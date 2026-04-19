@@ -9,7 +9,7 @@
 
         <div class="card shadow-sm">
             <div class="card-body">
-                <form method="post">
+                <form id="rental-create-form" method="post">
                     {% csrf_token %}
                     {% if selected_customer %}
                         <input type="hidden" name="customer_id" value="{{ selected_customer.id }}">
@@ -252,7 +252,7 @@
 {% endif %}
 <script>
 (() => {
-    const formNode = document.querySelector('form[method="post"]');
+    const formNode = document.getElementById('rental-create-form');
     const addByQrButton = document.getElementById('add-by-qr-button');
     const addByCodeButton = document.getElementById('add-by-code-button');
     const qrInput = document.getElementById('{{ form.qr_scan_value.id_for_label }}');
