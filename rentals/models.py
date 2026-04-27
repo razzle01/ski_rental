@@ -23,8 +23,16 @@ class Rental(models.Model):
     end_at = models.DateTimeField(null=True, blank=True)
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='open')
     total_price = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    adjusted_price = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    adjusted_price_comment = models.TextField(blank=True, default='')
     breakdown = models.JSONField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+
+    @property
+    def final_price(self):
+        if self.adjusted_price is not None:
+            return self.adjusted_price
+        return self.total_price
 
     def __str__(self):
         return f"Rental #{self.id}"

@@ -1,5 +1,6 @@
 from django.urls import path
 from .views import (
+    rental_adjust_price,
     rental_cancel,
     rental_close,
     rental_close_debug,
@@ -20,6 +21,7 @@ urlpatterns = [
     path('item-lookup/', rental_item_lookup, name='rental_item_lookup'),
     path('<int:pk>/', rental_detail, name='rental_detail'),
     path('<int:pk>/edit/', rental_edit, name='rental_edit'),
+    path('<int:pk>/adjust-price/', rental_adjust_price, name='rental_adjust_price'),
     path('<int:pk>/cancel/', rental_cancel, name='rental_cancel'),
     path('<int:pk>/close/', rental_close, name='rental_close'),
     path('<int:pk>/close-debug/', rental_close_debug, name='rental_close_debug'),

@@ -260,6 +260,29 @@ def rental_item_remove(request, pk, item_id):
 
 
 @require_POST
+def rental_adjust_price(request, pk):
+    rental = get_object_or_404(Rental, pk=pk, status='closed')
+    raw = request.POST.get('adjusted_price', '').strip()
+    comment = request.POST.get('adjusted_price_comment', '').strip()
+    if not raw:
+        rental.adjusted_price = None
+        rental.adjusted_price_comment = ''
+    else:
+        try:
+            from decimal import Decimal, InvalidOperation
+            value = Decimal(raw.replace(',', '.'))
+            if value < 0:
+                raise ValueError
+            rental.adjusted_price = value
+            rental.adjusted_price_comment = comment
+        except (InvalidOperation, ValueError):
+            messages.error(request, 'Некорректная сумма.')
+            return redirect('rental_detail', pk=pk)
+    rental.save(update_fields=['adjusted_price', 'adjusted_price_comment'])
+    return redirect('rental_detail', pk=pk)
+
+
+@require_POST
 def rental_close(request, pk):
     rental = get_object_or_404(Rental, pk=pk)
     try:

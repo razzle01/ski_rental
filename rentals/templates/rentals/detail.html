@@ -43,7 +43,34 @@
 
                 {% if rental.status == 'closed' %}
                     <hr>
-                    <p class="mb-0"><strong>Итоговая стоимость:</strong> {% if rental.total_price is not None %}{{ rental.total_price }} ₽{% else %}—{% endif %}</p>
+                    <p class="mb-1">
+                        <strong>Итоговая стоимость:</strong>
+                        {% if rental.final_price is not None %}
+                            {{ rental.final_price }} ₽
+                            {% if rental.adjusted_price is not None %}
+                                <span class="text-muted small ms-1">(расчётная: <s>{{ rental.total_price }} ₽</s>)</span>
+                            {% endif %}
+                        {% else %}—{% endif %}
+                    </p>
+                    {% if rental.adjusted_price_comment %}
+                        <p class="text-muted small mb-2">{{ rental.adjusted_price_comment }}</p>
+                    {% endif %}
+                    <form method="post" action="{% url 'rental_adjust_price' rental.id %}" class="mt-2">
+                        {% csrf_token %}
+                        <div class="mb-2">
+                            <input type="number" name="adjusted_price" step="0.01" min="0"
+                                   value="{{ rental.adjusted_price|default:'' }}"
+                                   placeholder="Новая сумма (оставьте пустым для сброса)"
+                                   class="form-control form-control-sm">
+                        </div>
+                        <div class="mb-2">
+                            <input type="text" name="adjusted_price_comment"
+                                   value="{{ rental.adjusted_price_comment }}"
+                                   placeholder="Комментарий (необязательно)"
+                                   class="form-control form-control-sm">
+                        </div>
+                        <button type="submit" class="btn btn-sm btn-outline-secondary">Изменить стоимость</button>
+                    </form>
                 {% endif %}
             </div>
         </div>
@@ -113,7 +140,7 @@
                         <li class="list-group-item px-0"><strong>Расчётный старт:</strong> {{ breakdown.calculation_start|default:"—" }}</li>
                         <li class="list-group-item px-0"><strong>Начислено суток:</strong> {{ breakdown.charged_days|default:"—" }}</li>
                         <li class="list-group-item px-0"><strong>Стоимость суток:</strong> {{ breakdown.daily_price_total|default:"—" }} ₽</li>
-                        <li class="list-group-item px-0"><strong>Итоговая стоимость:</strong> {{ breakdown.total_price|default:rental.total_price }} ₽</li>
+                        <li class="list-group-item px-0"><strong>Итоговая стоимость:</strong> {{ rental.final_price }} ₽</li>
                         <li class="list-group-item px-0"><strong>Комментарий:</strong> {{ breakdown.comment|default:"—" }}</li>
                     </ul>
                 </div>
