@@ -118,6 +118,7 @@
                             <tr>
                                 <th>Дата</th>
                                 <th>Выручка</th>
+                                <th>Аренд</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -129,10 +130,11 @@
                                         </a>
                                     </td>
                                     <td>{{ row.revenue }} ₽</td>
+                                    <td class="text-muted">{{ row.rentals_count }}</td>
                                 </tr>
                             {% empty %}
                                 <tr>
-                                    <td colspan="2" class="text-center text-muted">Данных пока нет</td>
+                                    <td colspan="3" class="text-center text-muted">Данных пока нет</td>
                                 </tr>
                             {% endfor %}
                         </tbody>

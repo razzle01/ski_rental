@@ -58,8 +58,8 @@ def get_daily_revenue(days=14):
     today = timezone.localdate()
     start_date = today - timedelta(days=days - 1)
 
-    revenue_rows = {
-        row['day']: row['revenue']
+    rows_by_day = {
+        row['day']: row
         for row in Rental.objects.filter(
             status='closed',
             total_price__isnull=False,
@@ -73,7 +73,8 @@ def get_daily_revenue(days=14):
                 Sum('total_price'),
                 Value(ZERO_DECIMAL),
                 output_field=DecimalField(max_digits=12, decimal_places=2),
-            )
+            ),
+            rentals_count=Count('id'),
         )
     }
 
@@ -81,7 +82,12 @@ def get_daily_revenue(days=14):
     result = []
     for offset in range(days):
         day = today - timedelta(days=offset)
-        result.append({'date': day, 'revenue': revenue_rows.get(day, ZERO_DECIMAL)})
+        row = rows_by_day.get(day, {})
+        result.append({
+            'date': day,
+            'revenue': row.get('revenue', ZERO_DECIMAL),
+            'rentals_count': row.get('rentals_count', 0),
+        })
 
     return result
 
