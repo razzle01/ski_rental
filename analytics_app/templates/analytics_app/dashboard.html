@@ -10,10 +10,10 @@
     </a>
 </div>
 
-{# --- Metrics period selector --- #}
-<form method="get" class="card shadow-sm mb-3">
+{# --- Period selector --- #}
+<form method="get" class="card shadow-sm mb-4">
     <div class="card-body py-2 d-flex align-items-center gap-3">
-        <span class="text-muted small">Период метрик:</span>
+        <span class="text-muted small">Период:</span>
         <div class="d-flex gap-2 flex-wrap">
             <button type="submit" name="mdays" value="all"
                 class="btn btn-sm {% if selected_mdays_str == 'all' %}btn-primary{% else %}btn-outline-secondary{% endif %}">
@@ -29,9 +29,9 @@
     </div>
 </form>
 
-{# --- Metric cards --- #}
-<div class="row g-4 mb-4">
-    <div class="col-md-6 col-xl-3">
+{# --- Row 1: main metric cards --- #}
+<div class="row g-3 mb-3">
+    <div class="col-6 col-xl-3">
         <div class="card shadow-sm h-100">
             <div class="card-body">
                 <div class="text-muted small mb-1">Выручка (закрытые аренды)</div>
@@ -39,15 +39,15 @@
             </div>
         </div>
     </div>
-    <div class="col-md-6 col-xl-3">
+    <div class="col-6 col-xl-3">
         <div class="card shadow-sm h-100">
             <div class="card-body">
-                <div class="text-muted small mb-1">Количество закрытых аренд</div>
+                <div class="text-muted small mb-1">Закрытых аренд</div>
                 <div class="fs-4 fw-semibold">{{ closed_rentals_count }}</div>
             </div>
         </div>
     </div>
-    <div class="col-md-6 col-xl-3">
+    <div class="col-6 col-xl-3">
         <div class="card shadow-sm h-100">
             <div class="card-body">
                 <div class="text-muted small mb-1">Средний чек</div>
@@ -55,7 +55,7 @@
             </div>
         </div>
     </div>
-    <div class="col-md-6 col-xl-3">
+    <div class="col-6 col-xl-3">
         <div class="card shadow-sm h-100">
             <div class="card-body">
                 <div class="text-muted small mb-1">Открытых аренд сейчас</div>
@@ -65,8 +65,50 @@
     </div>
 </div>
 
+{# --- Row 2: operational metric cards --- #}
+<div class="row g-3 mb-4">
+    <div class="col-6 col-xl-4">
+        <div class="card shadow-sm h-100">
+            <div class="card-body">
+                <div class="text-muted small mb-1">Средняя длительность аренды</div>
+                <div class="fs-4 fw-semibold">
+                    {% if avg_rental_duration %}
+                        {{ avg_rental_duration }} дн.
+                    {% else %}
+                        —
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-xl-4">
+        <div class="card shadow-sm h-100">
+            <div class="card-body">
+                <div class="text-muted small mb-1">Процент отмен</div>
+                <div class="fs-4 fw-semibold">{{ cancellation_rate }} %</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-xl-4">
+        <div class="card shadow-sm h-100">
+            <div class="card-body">
+                <div class="text-muted small mb-1">Загруженность инвентаря</div>
+                <div class="fs-4 fw-semibold">{{ utilization }} %</div>
+                <div class="progress mt-2" style="height: 6px;">
+                    <div class="progress-bar" style="width: {{ utilization }}%;"></div>
+                </div>
+                <div class="text-muted small mt-1">{{ inventory.rented }} из {{ inventory.rented|add:inventory.available }} позиций</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{# --- Main content: two columns --- #}
 <div class="row g-4">
+
+    {# Left column #}
     <div class="col-lg-5">
+
         <div class="card shadow-sm mb-4">
             <div class="card-body">
                 <h2 class="h5 mb-3">Инвентарь</h2>
@@ -89,7 +131,7 @@
             </div>
         </div>
 
-        <div class="card shadow-sm">
+        <div class="card shadow-sm mb-4">
             <div class="card-body">
                 <h2 class="h5 mb-3">Топ-5 самых арендуемых предметов</h2>
                 <div class="table-responsive">
@@ -97,7 +139,7 @@
                         <thead>
                             <tr>
                                 <th>Предмет</th>
-                                <th>Количество аренд</th>
+                                <th>Аренд</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -116,10 +158,41 @@
                 </div>
             </div>
         </div>
+
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <h2 class="h5 mb-3">Выручка по типам оборудования</h2>
+                <div class="table-responsive">
+                    <table class="table table-striped mb-0">
+                        <thead>
+                            <tr>
+                                <th>Тип</th>
+                                <th>Выручка</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for row in revenue_by_kind %}
+                                <tr>
+                                    <td>{{ row.kind_display }}</td>
+                                    <td>{{ row.revenue }} ₽</td>
+                                </tr>
+                            {% empty %}
+                                <tr>
+                                    <td colspan="2" class="text-center text-muted">Данных пока нет</td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
     </div>
 
+    {# Right column #}
     <div class="col-lg-7">
-        <div class="card shadow-sm">
+
+        <div class="card shadow-sm mb-4">
             <div class="card-body">
                 <h2 class="h5 mb-3">Выручка по дням</h2>
                 <div class="table-responsive">
@@ -152,6 +225,58 @@
                 </div>
             </div>
         </div>
+
+        <div class="card shadow-sm mb-4">
+            <div class="card-body">
+                <h2 class="h5 mb-3">Выручка по дням недели</h2>
+                <div class="table-responsive">
+                    <table class="table table-striped mb-0">
+                        <thead>
+                            <tr>
+                                <th>День</th>
+                                <th>Выручка</th>
+                                <th>Аренд</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for row in revenue_by_weekday %}
+                                <tr>
+                                    <td>{{ row.weekday_name }}</td>
+                                    <td>{{ row.revenue }} ₽</td>
+                                    <td class="text-muted">{{ row.rentals_count }}</td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <h2 class="h5 mb-3">Почасовое распределение открытий аренд</h2>
+                <div class="table-responsive">
+                    <table class="table mb-0">
+                        <tbody>
+                            {% for row in hourly_starts %}
+                                <tr>
+                                    <td class="text-muted" style="width: 56px;">{{ row.label }}</td>
+                                    <td>
+                                        <div class="progress" style="height: 18px;">
+                                            <div class="progress-bar bg-primary"
+                                                 style="width: {{ row.bar_pct }}%; min-width: {% if row.count %}2px{% else %}0{% endif %};">
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td class="text-end text-muted" style="width: 36px;">{{ row.count }}</td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
     </div>
 </div>
 
