@@ -170,9 +170,6 @@ def get_revenue_by_kind(days=None):
         breakdown = ri.rental.breakdown or {}
         charged_days = int(breakdown.get('charged_days', 1))
         revenue = ri.item.price_day * charged_days
-        final_price = ri.rental.adjusted_price if ri.rental.adjusted_price is not None else ri.rental.total_price
-        if final_price is not None and ri.rental.total_price:
-            revenue = revenue * (final_price / ri.rental.total_price)
         kind = ri.item.kind
         if kind not in kind_revenue:
             kind_revenue[kind] = {
