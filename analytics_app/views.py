@@ -6,7 +6,11 @@ from django.http import Http404, HttpResponse
 
 from config.authz import manager_required
 
-from .services import get_dashboard_data, get_day_rentals, get_daily_revenue, get_dashboard_metrics
+from .services import (
+    get_dashboard_data, get_day_rentals, get_daily_revenue, get_dashboard_metrics,
+    get_avg_rental_duration, get_cancellation_rate, get_revenue_by_kind,
+    get_revenue_by_weekday, get_hourly_starts,
+)
 from .report import build_report_workbook
 
 ALLOWED_MDAYS = {7, 14, 30, 90}
@@ -57,9 +61,16 @@ def analytics_day_detail(request, date_str):
 def analytics_export(request):
     mdays = _parse_mdays(request)
     daily_days = mdays if mdays is not None else DAILY_REVENUE_FALLBACK
-    metrics = get_dashboard_metrics(days=mdays)
-    daily_revenue = get_daily_revenue(days=daily_days)
-    wb = build_report_workbook(metrics, daily_revenue, daily_days)
+    wb = build_report_workbook(
+        metrics=get_dashboard_metrics(days=mdays),
+        daily_revenue=get_daily_revenue(days=daily_days),
+        daily_days=daily_days,
+        avg_duration=get_avg_rental_duration(days=mdays),
+        cancellation_rate=get_cancellation_rate(days=mdays),
+        revenue_by_kind=get_revenue_by_kind(days=mdays),
+        revenue_by_weekday=get_revenue_by_weekday(days=mdays),
+        hourly_starts=get_hourly_starts(days=mdays),
+    )
 
     response = HttpResponse(
         content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
