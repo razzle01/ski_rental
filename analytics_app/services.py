@@ -101,8 +101,7 @@ def get_dashboard_metrics(days=None):
         InventoryItem.objects.annotate(
             rentals_count=Count('rentalitem', filter=top_items_period_q)
         )
-        .filter(rentals_count__gt=0)
-        .order_by('-rentals_count', 'id')[:100]
+        .order_by('-rentals_count', 'id')[:5]
     )
 
     return {
