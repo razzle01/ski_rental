@@ -6,6 +6,8 @@ from django.db.models import (
     Avg, Count, DecimalField, DurationField, ExpressionWrapper, F, Sum, Value,
 )
 from django.db.models.functions import Coalesce, ExtractHour, ExtractIsoWeekDay, TruncDate
+
+_FINAL_PRICE = Coalesce(F('adjusted_price'), F('total_price'), output_field=DecimalField(max_digits=12, decimal_places=2))
 from django.utils import timezone
 
 from inventory.models import InventoryItem
@@ -54,7 +56,7 @@ def get_dashboard_metrics(days=None):
 
     rentals_stats = Rental.objects.aggregate(
         revenue=Coalesce(
-            Sum('total_price', filter=models.Q(status='closed', total_price__isnull=False) & period_q),
+            Sum(_FINAL_PRICE, filter=models.Q(status='closed', total_price__isnull=False) & period_q),
             Value(ZERO_DECIMAL),
             output_field=DecimalField(max_digits=12, decimal_places=2),
         ),
@@ -168,6 +170,9 @@ def get_revenue_by_kind(days=None):
         breakdown = ri.rental.breakdown or {}
         charged_days = int(breakdown.get('charged_days', 1))
         revenue = ri.item.price_day * charged_days
+        final_price = ri.rental.adjusted_price if ri.rental.adjusted_price is not None else ri.rental.total_price
+        if final_price is not None and ri.rental.total_price:
+            revenue = revenue * (final_price / ri.rental.total_price)
         kind = ri.item.kind
         if kind not in kind_revenue:
             kind_revenue[kind] = {
@@ -191,7 +196,7 @@ def get_revenue_by_weekday(days=None):
         .values('weekday')
         .annotate(
             revenue=Coalesce(
-                Sum('total_price'),
+                Sum(_FINAL_PRICE),
                 Value(ZERO_DECIMAL),
                 output_field=DecimalField(max_digits=12, decimal_places=2),
             ),
@@ -255,7 +260,7 @@ def get_daily_revenue(days=14):
         .values('day')
         .annotate(
             revenue=Coalesce(
-                Sum('total_price'),
+                Sum(_FINAL_PRICE),
                 Value(ZERO_DECIMAL),
                 output_field=DecimalField(max_digits=12, decimal_places=2),
             ),

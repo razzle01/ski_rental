@@ -47,7 +47,7 @@ def analytics_day_detail(request, date_str):
         raise Http404
     rentals = get_day_rentals(day)
     total = sum(
-        (r.total_price for r in rentals if r.total_price is not None),
+        (r.final_price for r in rentals if r.final_price is not None),
         start=Decimal('0.00'),
     )
     return render(request, 'analytics_app/day_detail.html', {
