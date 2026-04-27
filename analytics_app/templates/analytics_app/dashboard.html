@@ -5,7 +5,7 @@
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-3">
     <h1 class="h2 mb-0">Аналитика</h1>
-    <a href="{% url 'analytics_export' %}?days={{ selected_days }}&mdays={{ selected_mdays_str }}" class="btn btn-outline-success">
+    <a href="{% url 'analytics_export' %}?mdays={{ selected_mdays_str }}" class="btn btn-outline-success">
         Выгрузить отчёт (.xlsx)
     </a>
 </div>
@@ -26,8 +26,6 @@
                 </button>
             {% endfor %}
         </div>
-        {# preserve daily revenue period #}
-        <input type="hidden" name="days" value="{{ selected_days }}">
     </div>
 </form>
 
@@ -135,19 +133,7 @@
     <div class="col-lg-7">
         <div class="card shadow-sm">
             <div class="card-body">
-                <div class="d-flex justify-content-between align-items-center mb-3">
-                    <h2 class="h5 mb-0">Выручка по дням</h2>
-                    <form method="get" class="d-flex align-items-center gap-2">
-                        <label class="form-label mb-0 text-muted small">Период:</label>
-                        <select name="days" class="form-select form-select-sm" style="width: auto;" onchange="this.form.submit()">
-                            {% for d in allowed_days %}
-                                <option value="{{ d }}" {% if d == selected_days %}selected{% endif %}>{{ d }} дн.</option>
-                            {% endfor %}
-                        </select>
-                        {# preserve metrics period #}
-                        <input type="hidden" name="mdays" value="{{ selected_mdays_str }}">
-                    </form>
-                </div>
+                <h2 class="h5 mb-3">Выручка по дням</h2>
                 <div class="table-responsive">
                     <table class="table table-striped table-hover mb-0">
                         <thead>
