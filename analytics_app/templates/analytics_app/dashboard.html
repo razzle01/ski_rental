@@ -174,7 +174,7 @@
                             {% for row in revenue_by_kind %}
                                 <tr>
                                     <td>{{ row.kind_display }}</td>
-                                    <td>{{ row.revenue }} ₽</td>
+                                    <td>{{ row.revenue|floatformat:"0" }} ₽</td>
                                 </tr>
                             {% empty %}
                                 <tr>
