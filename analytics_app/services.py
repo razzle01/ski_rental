@@ -13,14 +13,26 @@ from rentals.models import Rental
 ZERO_DECIMAL = Decimal('0.00')
 
 
-def get_dashboard_metrics():
+def get_dashboard_metrics(days=None):
+    """
+    Aggregate summary metrics.
+    days=None means all time; otherwise filter closed rentals by end_at__date
+    within the last `days` days.
+    """
+    if days is not None:
+        today = timezone.localdate()
+        start_date = today - timedelta(days=days - 1)
+        period_q = models.Q(end_at__date__gte=start_date, end_at__date__lte=today)
+    else:
+        period_q = models.Q()
+
     rentals_stats = Rental.objects.aggregate(
         revenue=Coalesce(
-            Sum('total_price', filter=models.Q(status='closed', total_price__isnull=False)),
+            Sum('total_price', filter=models.Q(status='closed', total_price__isnull=False) & period_q),
             Value(ZERO_DECIMAL),
             output_field=DecimalField(max_digits=12, decimal_places=2),
         ),
-        closed_rentals_count=Count('id', filter=models.Q(status='closed')),
+        closed_rentals_count=Count('id', filter=models.Q(status='closed') & period_q),
         open_rentals_count=Count('id', filter=models.Q(status='open')),
     )
 
@@ -34,8 +46,19 @@ def get_dashboard_metrics():
         service_count=Count('id', filter=models.Q(status='service')),
     )
 
+    if days is not None:
+        top_items_period_q = models.Q(
+            rentalitem__rental__status='closed',
+            rentalitem__rental__end_at__date__gte=start_date,
+            rentalitem__rental__end_at__date__lte=today,
+        )
+    else:
+        top_items_period_q = models.Q(rentalitem__rental__status='closed')
+
     top_items = list(
-        InventoryItem.objects.annotate(rentals_count=Count('rentalitem'))
+        InventoryItem.objects.annotate(
+            rentals_count=Count('rentalitem', filter=top_items_period_q)
+        )
         .filter(rentals_count__gt=0)
         .order_by('-rentals_count', 'id')[:100]
     )
@@ -102,8 +125,9 @@ def get_day_rentals(day: date):
     return list(rentals)
 
 
-def get_dashboard_data(days: int = 14):
-    data = get_dashboard_metrics()
+def get_dashboard_data(days: int = 14, mdays: int = None):
+    data = get_dashboard_metrics(days=mdays)
     data['daily_revenue'] = get_daily_revenue(days=days)
     data['selected_days'] = days
+    data['selected_mdays'] = mdays  # None means "all time"
     return data

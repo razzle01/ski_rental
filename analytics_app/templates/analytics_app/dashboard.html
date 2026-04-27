@@ -5,16 +5,41 @@
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-3">
     <h1 class="h2 mb-0">Аналитика</h1>
-    <a href="{% url 'analytics_export' %}?days={{ selected_days }}" class="btn btn-outline-success">
+    <a href="{% url 'analytics_export' %}?days={{ selected_days }}&mdays={{ selected_mdays_str }}" class="btn btn-outline-success">
         Выгрузить отчёт (.xlsx)
     </a>
 </div>
 
+{# --- Metrics period selector --- #}
+<form method="get" class="card shadow-sm mb-3">
+    <div class="card-body py-2 d-flex align-items-center gap-3">
+        <span class="text-muted small">Период метрик:</span>
+        <div class="d-flex gap-2 flex-wrap">
+            <button type="submit" name="mdays" value="all"
+                class="btn btn-sm {% if selected_mdays_str == 'all' %}btn-primary{% else %}btn-outline-secondary{% endif %}">
+                За всё время
+            </button>
+            {% for d in allowed_mdays %}
+                <button type="submit" name="mdays" value="{{ d }}"
+                    class="btn btn-sm {% if selected_mdays_str == d|stringformat:'s' %}btn-primary{% else %}btn-outline-secondary{% endif %}">
+                    {{ d }} дн.
+                </button>
+            {% endfor %}
+        </div>
+        {# preserve daily revenue period #}
+        <input type="hidden" name="days" value="{{ selected_days }}">
+    </div>
+</form>
+
+{# --- Metric cards --- #}
 <div class="row g-4 mb-4">
     <div class="col-md-6 col-xl-3">
         <div class="card shadow-sm h-100">
             <div class="card-body">
-                <div class="text-muted small mb-1">Выручка (закрытые аренды)</div>
+                <div class="text-muted small mb-1">
+                    Выручка (закрытые аренды)
+                    {% if selected_mdays %}<span class="text-muted"> · {{ selected_mdays }} дн.</span>{% endif %}
+                </div>
                 <div class="fs-4 fw-semibold">{{ revenue }} ₽</div>
             </div>
         </div>
@@ -22,7 +47,10 @@
     <div class="col-md-6 col-xl-3">
         <div class="card shadow-sm h-100">
             <div class="card-body">
-                <div class="text-muted small mb-1">Количество закрытых аренд</div>
+                <div class="text-muted small mb-1">
+                    Количество закрытых аренд
+                    {% if selected_mdays %}<span class="text-muted"> · {{ selected_mdays }} дн.</span>{% endif %}
+                </div>
                 <div class="fs-4 fw-semibold">{{ closed_rentals_count }}</div>
             </div>
         </div>
@@ -30,7 +58,10 @@
     <div class="col-md-6 col-xl-3">
         <div class="card shadow-sm h-100">
             <div class="card-body">
-                <div class="text-muted small mb-1">Средний чек</div>
+                <div class="text-muted small mb-1">
+                    Средний чек
+                    {% if selected_mdays %}<span class="text-muted"> · {{ selected_mdays }} дн.</span>{% endif %}
+                </div>
                 <div class="fs-4 fw-semibold">{{ average_check|floatformat:"-2" }} ₽</div>
             </div>
         </div>
@@ -71,7 +102,10 @@
 
         <div class="card shadow-sm">
             <div class="card-body">
-                <h2 class="h5 mb-3">Топ-5 самых арендуемых предметов</h2>
+                <h2 class="h5 mb-3">
+                    Топ-5 самых арендуемых предметов
+                    {% if selected_mdays %}<small class="text-muted fw-normal">· {{ selected_mdays }} дн.</small>{% endif %}
+                </h2>
                 <div class="table-responsive">
                     <table class="table table-striped mb-0">
                         <thead>
@@ -110,6 +144,8 @@
                                 <option value="{{ d }}" {% if d == selected_days %}selected{% endif %}>{{ d }} дн.</option>
                             {% endfor %}
                         </select>
+                        {# preserve metrics period #}
+                        <input type="hidden" name="mdays" value="{{ selected_mdays_str }}">
                     </form>
                 </div>
                 <div class="table-responsive">

@@ -12,6 +12,9 @@ from .report import build_report_workbook
 ALLOWED_DAYS = {7, 14, 30, 90}
 DEFAULT_DAYS = 14
 
+ALLOWED_MDAYS = {7, 14, 30, 90}   # None = all time
+DEFAULT_MDAYS = None
+
 
 def _parse_days(request):
     try:
@@ -21,11 +24,26 @@ def _parse_days(request):
     return days if days in ALLOWED_DAYS else DEFAULT_DAYS
 
 
+def _parse_mdays(request):
+    raw = request.GET.get('mdays', 'all')
+    if raw == 'all':
+        return None
+    try:
+        mdays = int(raw)
+    except (ValueError, TypeError):
+        return DEFAULT_MDAYS
+    return mdays if mdays in ALLOWED_MDAYS else DEFAULT_MDAYS
+
+
 @manager_required
 def analytics_dashboard(request):
     days = _parse_days(request)
-    context = get_dashboard_data(days=days)
+    mdays = _parse_mdays(request)
+    context = get_dashboard_data(days=days, mdays=mdays)
     context['allowed_days'] = sorted(ALLOWED_DAYS)
+    context['allowed_mdays'] = sorted(ALLOWED_MDAYS)
+    # Template needs string representation of mdays for <select> matching
+    context['selected_mdays_str'] = 'all' if mdays is None else str(mdays)
     return render(request, 'analytics_app/dashboard.html', context)
 
 
@@ -50,13 +68,14 @@ def analytics_day_detail(request, date_str):
 @manager_required
 def analytics_export(request):
     days = _parse_days(request)
-    metrics = get_dashboard_metrics()
+    mdays = _parse_mdays(request)
+    metrics = get_dashboard_metrics(days=mdays)
     daily_revenue = get_daily_revenue(days=days)
     wb = build_report_workbook(metrics, daily_revenue, days)
 
     response = HttpResponse(
         content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     )
-    response['Content-Disposition'] = f'attachment; filename="analytics_report.xlsx"'
+    response['Content-Disposition'] = 'attachment; filename="analytics_report.xlsx"'
     wb.save(response)
     return response
