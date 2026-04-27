@@ -148,7 +148,15 @@ def get_cancellation_rate(days=None):
 
 def get_revenue_by_kind(days=None):
     """Revenue per equipment type for closed rentals (Python-side aggregation)."""
-    period_q = _period_q_end_at(days)
+    if days is not None:
+        today = timezone.localdate()
+        start_date = today - timedelta(days=days - 1)
+        period_q = models.Q(
+            rental__end_at__date__gte=start_date,
+            rental__end_at__date__lte=today,
+        )
+    else:
+        period_q = models.Q()
     rental_items = (
         RentalItem.objects
         .filter(models.Q(rental__status='closed', rental__total_price__isnull=False) & period_q)
