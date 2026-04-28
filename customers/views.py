@@ -4,11 +4,19 @@ from django.shortcuts import get_object_or_404, redirect, render
 
 from rentals.models import Rental
 
+from config.filter_session import restore_filters
 from .models import Customer
 from .forms import CustomerForm
 from .selectors import get_filtered_customers
 
+_CUSTOMERS_FILTER_KEYS = ['q', 'created_from', 'created_to', 'status']
+
+
 def customers_list(request):
+    response = restore_filters(request, _CUSTOMERS_FILTER_KEYS, 'filters:customers_list')
+    if response:
+        return response
+
     customers = get_filtered_customers(request.GET)
     status_filter = (request.GET.get('status') or '').strip().lower()
     if status_filter not in {'active', 'inactive'}:

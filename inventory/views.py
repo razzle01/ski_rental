@@ -5,6 +5,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
 from config.authz import manager_required
+from config.filter_session import restore_filters
 from rentals.models import RentalItem
 
 from .forms import InventoryCreateForm, InventoryEditForm
@@ -12,8 +13,14 @@ from .models import InventoryItem
 from .selectors import get_filtered_inventory
 from .services import change_item_status, get_inventory_qr_data_uri, write_off_item
 
+_INVENTORY_FILTER_KEYS = ['q', 'kind', 'sex', 'price_min', 'price_max', 'status']
+
 
 def inventory_list(request):
+    response = restore_filters(request, _INVENTORY_FILTER_KEYS, 'filters:inventory_list')
+    if response:
+        return response
+
     filters = {
         'q': request.GET.get('q', ''),
         'kind': request.GET.get('kind', ''),

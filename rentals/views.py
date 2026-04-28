@@ -12,6 +12,7 @@ from django.views.decorators.http import require_GET, require_POST
 
 from customers.models import Customer
 
+from config.filter_session import restore_filters
 from .models import Rental, RentalItem
 from .forms import RentalEditForm, RentalForm
 from .services import (
@@ -161,7 +162,14 @@ def rental_item_lookup(request):
     )
 
 
+_RENTALS_FILTER_KEYS = ['q', 'status', 'deposit_type', 'start_from', 'start_to', 'end_from', 'end_to']
+
+
 def rental_list(request):
+    response = restore_filters(request, _RENTALS_FILTER_KEYS, 'filters:rental_list')
+    if response:
+        return response
+
     filters = {
         'q': request.GET.get('q', ''),
         'status': request.GET.get('status', ''),
