@@ -1,5 +1,6 @@
 from django.contrib import messages
 from django.core.exceptions import ValidationError
+from django.core.paginator import Paginator
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
@@ -13,7 +14,6 @@ from .services import change_item_status, get_inventory_qr_data_uri, write_off_i
 
 
 def inventory_list(request):
-    items = get_filtered_inventory(request.GET)
     filters = {
         'q': request.GET.get('q', ''),
         'kind': request.GET.get('kind', ''),
@@ -32,11 +32,18 @@ def inventory_list(request):
             ('written_off', 'Списан'),
         ],
     }
+    qs = get_filtered_inventory(request.GET)
+    paginator = Paginator(qs, 25)
+    page_obj = paginator.get_page(request.GET.get('page'))
+    params = request.GET.copy()
+    params.pop('page', None)
     return render(
         request,
         'inventory/list.html',
         {
-            'items': items,
+            'items': page_obj,
+            'page_obj': page_obj,
+            'page_query_string': params.urlencode(),
             'filters': filters,
             'filter_options': filter_options,
         },

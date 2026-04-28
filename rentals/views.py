@@ -2,6 +2,7 @@ from datetime import datetime
 
 from django.contrib import messages
 from django.conf import settings
+from django.core.paginator import Paginator
 from django.db.models import Prefetch
 from django.core.exceptions import ValidationError
 from django.http import Http404, JsonResponse
@@ -161,7 +162,6 @@ def rental_item_lookup(request):
 
 
 def rental_list(request):
-    rentals = get_filtered_rentals(request.GET)
     filters = {
         'q': request.GET.get('q', ''),
         'status': request.GET.get('status', ''),
@@ -171,7 +171,17 @@ def rental_list(request):
         'end_from': request.GET.get('end_from', ''),
         'end_to': request.GET.get('end_to', ''),
     }
-    return render(request, 'rentals/list.html', {'rentals': rentals, 'filters': filters})
+    qs = get_filtered_rentals(request.GET)
+    paginator = Paginator(qs, 25)
+    page_obj = paginator.get_page(request.GET.get('page'))
+    params = request.GET.copy()
+    params.pop('page', None)
+    return render(request, 'rentals/list.html', {
+        'rentals': page_obj,
+        'page_obj': page_obj,
+        'page_query_string': params.urlencode(),
+        'filters': filters,
+    })
 
 
 def rental_detail(request, pk):

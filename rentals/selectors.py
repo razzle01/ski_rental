@@ -2,7 +2,7 @@ from datetime import datetime
 from django.db.models import Q
 from django.utils import timezone
 
-from customers.search_utils import customer_matches_query, normalize_digits
+from customers.search_utils import normalize_digits
 
 from .models import Rental
 
@@ -57,22 +57,6 @@ def get_filtered_rentals(params):
         )
         if digits_query:
             query_filter |= Q(customer__phone__contains=digits_query)
-
-        filtered_queryset = queryset.filter(query_filter).distinct()
-        if filtered_queryset.exists():
-            queryset = filtered_queryset
-        else:
-            # SQLite can be case-sensitive for Cyrillic; use fallback only when SQL returned nothing.
-            matched_ids = [
-                rental.id
-                for rental in queryset.only(
-                    'id',
-                    'customer__name',
-                    'customer__phone',
-                    'customer__phone_code',
-                )
-                if customer_matches_query(rental.customer, query, digits_query)
-            ]
-            queryset = queryset.filter(id__in=matched_ids)
+        queryset = queryset.filter(query_filter).distinct()
 
     return queryset

@@ -1,5 +1,6 @@
-from django.shortcuts import get_object_or_404, redirect, render
+from django.core.paginator import Paginator
 from django.db.models import Exists, OuterRef
+from django.shortcuts import get_object_or_404, redirect, render
 
 from rentals.models import Rental
 
@@ -38,8 +39,14 @@ def customers_list(request):
         'created_from': request.GET.get('created_from', ''),
         'created_to': request.GET.get('created_to', ''),
     }
+    paginator = Paginator(customers, 25)
+    page_obj = paginator.get_page(request.GET.get('page'))
+    params = request.GET.copy()
+    params.pop('page', None)
     context = {
-        'customers': customers,
+        'customers': page_obj,
+        'page_obj': page_obj,
+        'page_query_string': params.urlencode(),
         'filters': filters,
         'status_filter': status_filter,
         'status_querystrings': status_querystrings,
