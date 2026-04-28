@@ -40,5 +40,138 @@
     <main class="container pb-4">
         {% block content %}{% endblock %}
     </main>
+    <script>
+    (() => {
+        const DRAFT_PREFIX = 'form-draft:';
+
+        const getKey = (form) => {
+            const customKey = form.dataset.draftKey || '';
+            if (customKey) {
+                return DRAFT_PREFIX + customKey;
+            }
+            const action = form.getAttribute('action') || window.location.pathname;
+            return DRAFT_PREFIX + window.location.pathname + '::' + action;
+        };
+
+        const getSerializableInputs = (form) => Array.from(
+            form.querySelectorAll('input[name], select[name], textarea[name]')
+        ).filter((field) => {
+            if (field.disabled) {
+                return false;
+            }
+            if (field.type === 'password' || field.type === 'file') {
+                return false;
+            }
+            if (field.name === 'csrfmiddlewaretoken') {
+                return false;
+            }
+            return true;
+        });
+
+        const collectDraft = (form) => {
+            const payload = {};
+            const groupedCheckboxes = {};
+
+            getSerializableInputs(form).forEach((field) => {
+                const name = field.name;
+                if (field.type === 'checkbox') {
+                    if (!groupedCheckboxes[name]) {
+                        groupedCheckboxes[name] = [];
+                    }
+                    if (field.checked) {
+                        groupedCheckboxes[name].push(field.value);
+                    }
+                    return;
+                }
+
+                if (field.type === 'radio') {
+                    if (field.checked) {
+                        payload[name] = field.value;
+                    }
+                    return;
+                }
+
+                payload[name] = field.value;
+            });
+
+            Object.entries(groupedCheckboxes).forEach(([name, selected]) => {
+                payload[name] = selected;
+            });
+            return payload;
+        };
+
+        const applyDraft = (form, draft) => {
+            const fields = getSerializableInputs(form);
+            const checkboxGroups = {};
+            const radioGroups = {};
+
+            fields.forEach((field) => {
+                if (field.type === 'checkbox') {
+                    if (!checkboxGroups[field.name]) {
+                        checkboxGroups[field.name] = [];
+                    }
+                    checkboxGroups[field.name].push(field);
+                    return;
+                }
+                if (field.type === 'radio') {
+                    if (!radioGroups[field.name]) {
+                        radioGroups[field.name] = [];
+                    }
+                    radioGroups[field.name].push(field);
+                    return;
+                }
+                if (!(field.name in draft)) {
+                    return;
+                }
+                field.value = draft[field.name] ?? '';
+                field.dispatchEvent(new Event('input', { bubbles: true }));
+                field.dispatchEvent(new Event('change', { bubbles: true }));
+            });
+
+            Object.entries(checkboxGroups).forEach(([name, nodes]) => {
+                if (!(name in draft)) {
+                    return;
+                }
+                const selectedValues = new Set((draft[name] || []).map(String));
+                nodes.forEach((node) => {
+                    node.checked = selectedValues.has(String(node.value));
+                    node.dispatchEvent(new Event('change', { bubbles: true }));
+                });
+            });
+
+            Object.entries(radioGroups).forEach(([name, nodes]) => {
+                if (!(name in draft)) {
+                    return;
+                }
+                const target = String(draft[name]);
+                nodes.forEach((node) => {
+                    node.checked = String(node.value) === target;
+                    node.dispatchEvent(new Event('change', { bubbles: true }));
+                });
+            });
+        };
+
+        const bindPersist = (form) => {
+            const storageKey = getKey(form);
+            const save = () => {
+                const draft = collectDraft(form);
+                sessionStorage.setItem(storageKey, JSON.stringify(draft));
+            };
+
+            try {
+                const raw = sessionStorage.getItem(storageKey);
+                if (raw) {
+                    applyDraft(form, JSON.parse(raw));
+                }
+            } catch (_) {
+            }
+
+            form.addEventListener('input', save);
+            form.addEventListener('change', save);
+        };
+
+        document.querySelectorAll('form[data-persist-draft="true"]').forEach(bindPersist);
+    })();
+    </script>
 </body>
 </html>

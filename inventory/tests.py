@@ -1,11 +1,13 @@
 import importlib
 import uuid
 
+from django.contrib.auth.models import Group, User
 from django.apps import apps as django_apps
 from django.core.exceptions import ValidationError
 from django.test import TestCase
 from django.urls import reverse
 
+from config.authz import ROLE_EMPLOYEE
 from inventory.forms import InventoryCreateForm, InventoryEditForm
 from inventory.models import InventoryItem
 from inventory.selectors import get_filtered_inventory
@@ -15,6 +17,13 @@ from inventory.services import (
     get_inventory_qr_payload,
     write_off_item,
 )
+
+def login_employee(client, username='inventory_tester'):
+    user = User.objects.create_user(username=username, password='testpass123')
+    group, _ = Group.objects.get_or_create(name=ROLE_EMPLOYEE)
+    user.groups.add(group)
+    client.force_login(user)
+    return user
 
 
 class InventoryQrTokenTests(TestCase):
@@ -153,6 +162,9 @@ class InventoryQrTokenTests(TestCase):
 
 
 class InventoryQrLookupTests(TestCase):
+    def setUp(self):
+        login_employee(self.client, username='inventory_qr_lookup')
+
     def test_scan_lookup_redirects_to_inventory_detail_for_valid_token(self):
         item = InventoryItem.objects.create(
             kind='ski',
@@ -182,6 +194,9 @@ class InventoryQrLookupTests(TestCase):
 
 
 class InventoryStatusChangeTests(TestCase):
+    def setUp(self):
+        login_employee(self.client, username='inventory_status_change')
+
     def test_available_to_service(self):
         item = InventoryItem.objects.create(
             kind='ski',
@@ -231,6 +246,9 @@ class InventoryStatusChangeTests(TestCase):
 
 
 class InventoryWriteOffTests(TestCase):
+    def setUp(self):
+        login_employee(self.client, username='inventory_write_off')
+
     def test_service_item_can_be_written_off(self):
         item = InventoryItem.objects.create(
             kind='ski',
@@ -355,6 +373,9 @@ class InventoryStatusFilterTests(TestCase):
 
 
 class InventoryTemplateBehaviorTests(TestCase):
+    def setUp(self):
+        login_employee(self.client, username='inventory_template_behavior')
+
     def test_inventory_list_has_no_service_status_actions(self):
         item = InventoryItem.objects.create(
             kind='ski',

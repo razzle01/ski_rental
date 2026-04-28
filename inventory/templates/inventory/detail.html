@@ -59,16 +59,7 @@
                     <th>Размер</th>
                     <td>{{ item.size|default:"—" }}</td>
                 </tr>
-                <tr>
-                    <th>Изображение</th>
-                    <td>
-                        {% if item.image_url %}
-                            <a href="{{ item.image_url }}" target="_blank" rel="noopener noreferrer">Открыть изображение</a>
-                        {% else %}
-                            —
-                        {% endif %}
-                    </td>
-                </tr>
+
                 <tr>
                     <th>Цена за сутки</th>
                     <td>{{ item.price_day }} ₽</td>

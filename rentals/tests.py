@@ -3,6 +3,8 @@ from decimal import Decimal
 from unittest.mock import patch
 from uuid import uuid4
 
+from django.contrib.auth.models import Group, User
+from config.authz import ROLE_EMPLOYEE
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -24,6 +26,14 @@ from rentals.services import (
     validate_working_time,
 )
 from django.core.exceptions import ValidationError
+
+
+def login_employee(client, username='rentals_tester'):
+    user = User.objects.create_user(username=username, password='testpass123')
+    group, _ = Group.objects.get_or_create(name=ROLE_EMPLOYEE)
+    user.groups.add(group)
+    client.force_login(user)
+    return user
 
 
 class RentalFormValidationTests(TestCase):
@@ -441,6 +451,7 @@ class RentalCloseViewTests(TestCase):
         return timezone.make_aware(datetime(year, month, day, hour, minute), timezone.get_current_timezone())
 
     def setUp(self):
+        login_employee(self.client, username='rental_close_view')
         self.customer = Customer.objects.create(name='Test User', country='ru', phone_code='+7', phone='9991234567')
         self.item = InventoryItem.objects.create(
             kind='ski',
@@ -560,6 +571,7 @@ class RentalEditViewTests(TestCase):
         return timezone.make_aware(datetime(year, month, day, hour, minute), timezone.get_current_timezone())
 
     def setUp(self):
+        login_employee(self.client, username='rental_edit_view')
         self.customer = Customer.objects.create(name='Edit User', country='ru', phone_code='+7', phone='9991112233')
         self.item1 = InventoryItem.objects.create(
             kind='ski',
@@ -682,6 +694,7 @@ class RentalCreateFlowTests(TestCase):
         return timezone.make_aware(datetime(year, month, day, hour, minute), timezone.get_current_timezone())
 
     def setUp(self):
+        login_employee(self.client, username='rental_create_flow')
         self.item = InventoryItem.objects.create(
             kind='ski',
             brand='Atomic',
@@ -905,6 +918,7 @@ class RentalListFilterTests(TestCase):
         return timezone.make_aware(datetime(year, month, day, hour, minute), timezone.get_current_timezone())
 
     def setUp(self):
+        login_employee(self.client, username='rental_list_filter')
         self.customer = Customer.objects.create(name='List User', country='ru', phone_code='+7', phone='9991234567')
         self.open_rental = Rental.objects.create(
             customer=self.customer,

@@ -19,7 +19,7 @@
         <div class="card shadow-sm mb-4">
             <div class="card-body">
                 <h2 class="h5 mb-3">Информация об аренде</h2>
-                <form method="post">
+                <form method="post" data-persist-draft="true" data-draft-key="rentals:edit:{{ rental.id }}">
                     {% csrf_token %}
 
                     {% if form.non_field_errors %}

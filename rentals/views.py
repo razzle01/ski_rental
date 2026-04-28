@@ -62,6 +62,31 @@ def _resolve_customer_from_id(raw_customer_id):
     return Customer.objects.filter(pk=customer_id).first()
 
 
+def _build_inventory_groups(form):
+    selected_values = set(str(value) for value in (form['items'].value() or []))
+    groups = {}
+    for item in form.fields['items'].queryset:
+        kind_key = item.kind
+        kind_label = item.get_kind_display()
+        groups.setdefault(kind_key, {'kind_label': kind_label, 'items': []})
+        groups[kind_key]['items'].append(
+            {
+                'id': item.id,
+                'label': f'{item.get_kind_display()} {item.brand} {item.model} {item.size}'.strip(),
+                'checked': str(item.id) in selected_values,
+            }
+        )
+
+    return [
+        {
+            'kind_key': kind_key,
+            'kind_label': payload['kind_label'],
+            'items': payload['items'],
+        }
+        for kind_key, payload in groups.items()
+    ]
+
+
 def rental_create(request):
     raw_customer_id = request.GET.get('customer_id') if request.method == 'GET' else request.POST.get('customer_id')
     selected_customer = _resolve_customer_from_id(raw_customer_id)
@@ -108,6 +133,7 @@ def rental_create(request):
         {
             'form': form,
             'selected_customer': selected_customer,
+            'inventory_groups': _build_inventory_groups(form),
         },
     )
 
