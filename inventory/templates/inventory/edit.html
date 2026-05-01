@@ -9,7 +9,7 @@
 
         <div class="card shadow-sm">
             <div class="card-body">
-                <form method="post" data-persist-draft="true" data-draft-key="inventory:edit:{{ item.id }}">
+                <form method="post">
                     {% csrf_token %}
 
                     {% if form.non_field_errors %}
