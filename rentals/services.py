@@ -25,7 +25,7 @@ REGULAR_EXTENSION = timedelta(hours=24)
 START_AT_TOLERANCE = timedelta(minutes=1)
 ZERO_DECIMAL = Decimal('0.00')
 CUSTOMER_SYNC_FIELDS = ('name', 'additional_info')
-CUSTOMER_RIDER_FIELDS = ('height_cm', 'weight_kg', 'rider_level', 'shoe_size')
+CUSTOMER_RIDER_FIELDS = ('height_cm', 'shoe_size')
 UUID_PATTERN = re.compile(
     r'[0-9a-fA-F]{8}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{12}'
 )
@@ -169,8 +169,6 @@ def get_customer_sync_payload(customer):
 def get_customer_rider_payload(customer):
     return {
         'height_cm': customer.height_cm or '',
-        'weight_kg': customer.weight_kg or '',
-        'rider_level': customer.rider_level or '',
         'shoe_size': customer.shoe_size or '',
     }
 
@@ -351,8 +349,6 @@ def create_rental_with_customer_data(*, customer_data, deposit_type, start_at, s
                 phone=customer_data['phone'],
                 additional_info=customer_data.get('additional_info', ''),
                 height_cm=customer_data.get('height_cm') or None,
-                weight_kg=customer_data.get('weight_kg') or None,
-                rider_level=customer_data.get('rider_level') or '',
                 shoe_size=customer_data.get('shoe_size') or None,
             )
         else:

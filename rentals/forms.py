@@ -11,7 +11,11 @@ from .services import (
     validate_rental_start,
 )
 
-_RIDER_LEVEL_CHOICES = [('', '— уровень —'), *Customer.RIDER_LEVEL_CHOICES]
+_RIDER_LEVEL_CHOICES = [
+    ('beginner', 'Новичок'),
+    ('intermediate', 'Средний'),
+    ('advanced', 'Продвинутый'),
+]
 
 
 def _phone_code_choices():
@@ -68,7 +72,7 @@ class RentalForm(forms.ModelForm):
         max_value=250,
         widget=forms.NumberInput(attrs={
             'class': 'form-control',
-            'min': '100', 'max': '250', 'placeholder': '170',
+            'min': '100', 'max': '250',
             'data-rider-field': 'height_cm',
         }),
     )
@@ -78,13 +82,14 @@ class RentalForm(forms.ModelForm):
         max_value=250,
         widget=forms.NumberInput(attrs={
             'class': 'form-control',
-            'min': '20', 'max': '250', 'placeholder': '70',
+            'min': '20', 'max': '250',
             'data-rider-field': 'weight_kg',
         }),
     )
     customer_rider_level = forms.ChoiceField(
         required=False,
         choices=_RIDER_LEVEL_CHOICES,
+        initial='beginner',
         widget=forms.Select(attrs={'class': 'form-select', 'data-rider-field': 'rider_level'}),
     )
     customer_shoe_size = forms.IntegerField(
@@ -93,12 +98,13 @@ class RentalForm(forms.ModelForm):
         max_value=50,
         widget=forms.NumberInput(attrs={
             'class': 'form-control',
-            'min': '30', 'max': '50', 'placeholder': '42',
+            'min': '30', 'max': '50',
             'data-rider-field': 'shoe_size',
         }),
     )
     deposit_type = forms.ChoiceField(
-        choices=[('', 'выберите залог'), *Rental.DEPOSIT_TYPE_CHOICES],
+        choices=Rental.DEPOSIT_TYPE_CHOICES,
+        initial='passport',
         required=True,
         widget=forms.Select(attrs={'class': 'form-select'}),
         error_messages={'required': 'Выберите залог.'},
@@ -145,8 +151,6 @@ class RentalForm(forms.ModelForm):
         self.fields['customer_phone'].initial = self.locked_customer.phone
         self.fields['customer_additional_info'].initial = self.locked_customer.additional_info
         self.fields['customer_height_cm'].initial = self.locked_customer.height_cm
-        self.fields['customer_weight_kg'].initial = self.locked_customer.weight_kg
-        self.fields['customer_rider_level'].initial = self.locked_customer.rider_level or ''
         self.fields['customer_shoe_size'].initial = self.locked_customer.shoe_size
 
         for field_name in (

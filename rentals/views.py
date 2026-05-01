@@ -106,8 +106,6 @@ def rental_create(request):
         if form.is_valid():
             rider_data = {
                 'height_cm': form.cleaned_data.get('customer_height_cm') or None,
-                'weight_kg': form.cleaned_data.get('customer_weight_kg') or None,
-                'rider_level': form.cleaned_data.get('customer_rider_level') or '',
                 'shoe_size': form.cleaned_data.get('customer_shoe_size') or None,
             }
             try:
