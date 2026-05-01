@@ -19,7 +19,7 @@ def customers_list(request):
 
     customers = get_filtered_customers(request.GET)
     status_filter = (request.GET.get('status') or '').strip().lower()
-    if status_filter not in {'active', 'inactive'}:
+    if status_filter not in {'active', 'inactive', 'all'}:
         status_filter = 'all'
 
     open_rentals = Rental.objects.filter(customer_id=OuterRef('pk'), status='open')
@@ -30,17 +30,21 @@ def customers_list(request):
 
     status_base_params = request.GET.copy()
     status_base_params.pop('status', None)
-    status_querystrings = {
-        'all': status_base_params.urlencode(),
-    }
+
+    all_params = status_base_params.copy()
+    all_params['status'] = 'all'
 
     active_params = status_base_params.copy()
     active_params['status'] = 'active'
-    status_querystrings['active'] = active_params.urlencode()
 
     inactive_params = status_base_params.copy()
     inactive_params['status'] = 'inactive'
-    status_querystrings['inactive'] = inactive_params.urlencode()
+
+    status_querystrings = {
+        'all': all_params.urlencode(),
+        'active': active_params.urlencode(),
+        'inactive': inactive_params.urlencode(),
+    }
 
     filters = {
         'q': request.GET.get('q', ''),

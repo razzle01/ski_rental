@@ -86,7 +86,7 @@
                         <td>{{ item.get_kind_display }}</td>
                         <td>
                             {% if item.image_url %}
-                                <img src="{{ item.image_url }}" alt="" style="height:40px;width:56px;object-fit:cover;border-radius:4px;">
+                                <img src="{{ item.image_url }}" alt="" loading="lazy" style="height:40px;width:56px;object-fit:cover;border-radius:4px;">
                             {% endif %}
                         </td>
                         <td>{{ item.get_sex_display }}</td>

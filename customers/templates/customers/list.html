@@ -10,7 +10,7 @@
 
 <div class="btn-group mb-3" role="group" aria-label="Фильтр по активности клиента">
     <a
-        href="{% url 'customers_list' %}{% if status_querystrings.all %}?{{ status_querystrings.all }}{% endif %}"
+        href="{% url 'customers_list' %}?{{ status_querystrings.all }}"
         class="btn {% if status_filter == 'all' %}btn-primary{% else %}btn-outline-primary{% endif %}"
     >
         Все
@@ -31,9 +31,7 @@
 
 <form method="get" class="card shadow-sm mb-3">
     <div class="card-body">
-        {% if status_filter != 'all' %}
-            <input type="hidden" name="status" value="{{ status_filter }}">
-        {% endif %}
+        <input type="hidden" name="status" value="{{ status_filter }}">
         <div class="row g-3">
             <div class="col-md-6">
                 <label class="form-label">Поиск</label>
