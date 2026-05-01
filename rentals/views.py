@@ -13,6 +13,12 @@ from django.views.decorators.http import require_GET, require_POST
 from customers.models import Customer
 
 from config.filter_session import restore_filters
+from inventory.models import InventoryItem
+from inventory.recommendation import (
+    recommend_skis, recommend_snowboards,
+    recommend_boots, recommend_poles,
+    build_ski_sets, build_snowboard_sets,
+)
 from .models import Rental, RentalItem
 from .forms import RentalEditForm, RentalForm
 from .services import (
@@ -27,6 +33,8 @@ from .services import (
     resolve_inventory_item_from_scan_value,
     resolve_customer_by_phone,
     get_customer_sync_payload,
+    get_customer_rider_payload,
+    update_customer_rider_fields,
     update_open_rental,
     validate_item_available_for_rental,
 )
@@ -74,6 +82,7 @@ def _build_inventory_groups(form):
                 'id': item.id,
                 'label': f'{item.get_kind_display()} {item.brand} {item.model} {item.size}'.strip(),
                 'checked': str(item.id) in selected_values,
+                'image_url': item.image_url,
             }
         )
 
@@ -95,6 +104,12 @@ def rental_create(request):
     if request.method == 'POST':
         form = RentalForm(request.POST, locked_customer=selected_customer)
         if form.is_valid():
+            rider_data = {
+                'height_cm': form.cleaned_data.get('customer_height_cm') or None,
+                'weight_kg': form.cleaned_data.get('customer_weight_kg') or None,
+                'rider_level': form.cleaned_data.get('customer_rider_level') or '',
+                'shoe_size': form.cleaned_data.get('customer_shoe_size') or None,
+            }
             try:
                 if has_customer_context:
                     if selected_customer is None:
@@ -106,6 +121,7 @@ def rental_create(request):
                             start_at=form.cleaned_data['start_at'],
                             selected_items=form.cleaned_data['items'],
                         )
+                        update_customer_rider_fields(selected_customer, rider_data)
                 else:
                     create_rental_with_customer_data(
                         customer_data={
@@ -113,6 +129,7 @@ def rental_create(request):
                             'phone_code': form.cleaned_data['customer_phone_code'],
                             'phone': form.cleaned_data['customer_phone'],
                             'additional_info': form.cleaned_data['customer_additional_info'],
+                            **rider_data,
                         },
                         deposit_type=form.cleaned_data['deposit_type'],
                         start_at=form.cleaned_data['start_at'],
@@ -162,6 +179,7 @@ def rental_customer_lookup(request):
                 'full_phone': customer.full_phone,
                 'additional_info': customer.additional_info or '',
                 'customer_fields': get_customer_sync_payload(customer),
+                'rider_fields': get_customer_rider_payload(customer),
             },
         }
     )
@@ -369,3 +387,34 @@ def rental_close_debug(request, pk):
         messages.error(request, exc.message)
 
     return redirect('rental_detail', pk=pk)
+
+
+@require_GET
+def rental_recommendation(request):
+    try:
+        height = int(request.GET['height'])
+        weight = int(request.GET['weight'])
+        level = request.GET['level']
+        shoe_size = float(request.GET['shoe_size'])
+    except (KeyError, ValueError):
+        return JsonResponse({'ok': False, 'error': 'Укажите height, weight, level, shoe_size.'}, status=400)
+
+    if level not in ('beginner', 'intermediate', 'advanced'):
+        return JsonResponse({'ok': False, 'error': 'Недопустимое значение level.'}, status=400)
+
+    available = list(InventoryItem.objects.filter(status='available'))
+    by_kind = {}
+    for item in available:
+        by_kind.setdefault(item.kind, []).append(item)
+
+    skis       = recommend_skis(height, level, by_kind.get('ski', []), weight_kg=weight)
+    boards     = recommend_snowboards(height, level, by_kind.get('snowboard', []), weight_kg=weight)
+    ski_boots  = recommend_boots(shoe_size, by_kind.get('boots', []))
+    sb_boots   = recommend_boots(shoe_size, by_kind.get('snowboard_boots', []))
+    poles      = recommend_poles(height, by_kind.get('poles', []))
+
+    return JsonResponse({
+        'ok': True,
+        'ski_sets':        build_ski_sets(skis, ski_boots, poles),
+        'snowboard_sets':  build_snowboard_sets(boards, sb_boots),
+    })

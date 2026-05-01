@@ -49,7 +49,7 @@ class InventoryItem(models.Model):
     brand = models.CharField(max_length=100, blank=True)
     model = models.CharField(max_length=100)
     size = models.CharField(max_length=50, blank=True)
-    image_url = models.URLField(max_length=500, blank=True, default='')
+    image_url = models.CharField(max_length=500, blank=True, default='')
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='available')
     price_day = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     created_at = models.DateTimeField(auto_now_add=True)

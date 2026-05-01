@@ -18,7 +18,8 @@
 
                     {% for field in form %}
                         <div class="mb-3">
-                            <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                            <label class="form-label{% if field.html_name == 'size' %} js-size-label{% endif %}"
+                                   for="{{ field.id_for_label }}">{{ field.label }}</label>
                             {{ field }}
                             {% if field.errors %}
                                 <div class="text-danger small mt-1">{{ field.errors|join:", " }}</div>
@@ -35,4 +36,18 @@
         </div>
     </div>
 </div>
+<script>
+(() => {
+    const kindSelect = document.getElementById('{{ form.kind.id_for_label }}');
+    const sizeLabel = document.querySelector('.js-size-label');
+    if (!kindSelect || !sizeLabel) return;
+    const defaultLabel = sizeLabel.textContent;
+
+    const update = () => {
+        sizeLabel.textContent = kindSelect.value === 'ski' ? 'Длина лыж (см)' : defaultLabel;
+    };
+    kindSelect.addEventListener('change', update);
+    update();
+})();
+</script>
 {% endblock %}

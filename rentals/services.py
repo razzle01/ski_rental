@@ -25,6 +25,7 @@ REGULAR_EXTENSION = timedelta(hours=24)
 START_AT_TOLERANCE = timedelta(minutes=1)
 ZERO_DECIMAL = Decimal('0.00')
 CUSTOMER_SYNC_FIELDS = ('name', 'additional_info')
+CUSTOMER_RIDER_FIELDS = ('height_cm', 'weight_kg', 'rider_level', 'shoe_size')
 UUID_PATTERN = re.compile(
     r'[0-9a-fA-F]{8}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{12}'
 )
@@ -163,6 +164,26 @@ def get_customer_sync_payload(customer):
         value = getattr(customer, field, '')
         payload[field] = value or ''
     return payload
+
+
+def get_customer_rider_payload(customer):
+    return {
+        'height_cm': customer.height_cm or '',
+        'weight_kg': customer.weight_kg or '',
+        'rider_level': customer.rider_level or '',
+        'shoe_size': customer.shoe_size or '',
+    }
+
+
+def update_customer_rider_fields(customer, rider_data):
+    update_fields = []
+    for field in CUSTOMER_RIDER_FIELDS:
+        incoming = rider_data.get(field)
+        if not _is_blank(incoming):
+            setattr(customer, field, incoming)
+            update_fields.append(field)
+    if update_fields:
+        customer.save(update_fields=update_fields)
 
 
 def enrich_customer_empty_fields(customer, customer_data):
@@ -329,9 +350,14 @@ def create_rental_with_customer_data(*, customer_data, deposit_type, start_at, s
                 phone_code=customer_data['phone_code'],
                 phone=customer_data['phone'],
                 additional_info=customer_data.get('additional_info', ''),
+                height_cm=customer_data.get('height_cm') or None,
+                weight_kg=customer_data.get('weight_kg') or None,
+                rider_level=customer_data.get('rider_level') or '',
+                shoe_size=customer_data.get('shoe_size') or None,
             )
         else:
             enrich_customer_empty_fields(customer, customer_data)
+            update_customer_rider_fields(customer, customer_data)
         rental = _create_rental_for_customer(customer, deposit_type, start_at, selected_items)
 
     return rental

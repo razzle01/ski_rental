@@ -38,11 +38,10 @@ class InventoryBaseForm(forms.ModelForm):
         widget=forms.TextInput(attrs={'class': 'form-control'}),
         error_messages={'required': 'Введите размер.'},
     )
-    image_url = forms.URLField(
+    image_url = forms.CharField(
         label='Ссылка на изображение',
         required=False,
-        widget=forms.URLInput(attrs={'class': 'form-control', 'placeholder': 'https://...'}),
-        error_messages={'invalid': 'Введите корректную ссылку на изображение.'},
+        widget=forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'https://... или /media/inventory/...'}),
     )
     price_day = forms.DecimalField(
         label='Цена за сутки',

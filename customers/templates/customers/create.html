@@ -35,6 +35,29 @@
                         {% if form.additional_info.errors %}<div class="text-danger small mt-1">{{ form.additional_info.errors|join:", " }}</div>{% endif %}
                     </div>
 
+                    <div class="row g-2 mb-3">
+                        <div class="col-sm-3">
+                            <label class="form-label" for="{{ form.height_cm.id_for_label }}">{{ form.height_cm.label }}</label>
+                            {{ form.height_cm }}
+                            {% if form.height_cm.errors %}<div class="text-danger small mt-1">{{ form.height_cm.errors|join:", " }}</div>{% endif %}
+                        </div>
+                        <div class="col-sm-3">
+                            <label class="form-label" for="{{ form.weight_kg.id_for_label }}">{{ form.weight_kg.label }}</label>
+                            {{ form.weight_kg }}
+                            {% if form.weight_kg.errors %}<div class="text-danger small mt-1">{{ form.weight_kg.errors|join:", " }}</div>{% endif %}
+                        </div>
+                        <div class="col-sm-3">
+                            <label class="form-label" for="{{ form.rider_level.id_for_label }}">{{ form.rider_level.label }}</label>
+                            {{ form.rider_level }}
+                            {% if form.rider_level.errors %}<div class="text-danger small mt-1">{{ form.rider_level.errors|join:", " }}</div>{% endif %}
+                        </div>
+                        <div class="col-sm-3">
+                            <label class="form-label" for="{{ form.shoe_size.id_for_label }}">{{ form.shoe_size.label }}</label>
+                            {{ form.shoe_size }}
+                            {% if form.shoe_size.errors %}<div class="text-danger small mt-1">{{ form.shoe_size.errors|join:", " }}</div>{% endif %}
+                        </div>
+                    </div>
+
                     <div class="d-flex gap-2">
                         <button type="submit" class="btn btn-success">Сохранить</button>
                         <button type="button" onclick="history.back()" class="btn btn-secondary">Назад</button>

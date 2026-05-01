@@ -5,6 +5,8 @@ from django import forms
 from .constants import COUNTRY_PHONE_RULES
 from .models import Customer
 
+_RIDER_LEVEL_CHOICES_WITH_EMPTY = [('', '— уровень —'), *Customer.RIDER_LEVEL_CHOICES]
+
 
 def _phone_code_choices():
     choices = [('', 'код')]
@@ -39,9 +41,37 @@ class CustomerForm(forms.ModelForm):
         widget=forms.Select(attrs={'class': 'form-select phone-code-select'}),
     )
 
+    height_cm = forms.IntegerField(
+        label='Рост (см)',
+        required=False,
+        min_value=100,
+        max_value=250,
+        widget=forms.NumberInput(attrs={'class': 'form-control', 'min': '100', 'max': '250', 'placeholder': '170'}),
+    )
+    weight_kg = forms.IntegerField(
+        label='Вес (кг)',
+        required=False,
+        min_value=20,
+        max_value=250,
+        widget=forms.NumberInput(attrs={'class': 'form-control', 'min': '20', 'max': '250', 'placeholder': '70'}),
+    )
+    rider_level = forms.ChoiceField(
+        label='Уровень катания',
+        required=False,
+        choices=_RIDER_LEVEL_CHOICES_WITH_EMPTY,
+        widget=forms.Select(attrs={'class': 'form-select'}),
+    )
+    shoe_size = forms.IntegerField(
+        label='Размер ноги (EU)',
+        required=False,
+        min_value=30,
+        max_value=50,
+        widget=forms.NumberInput(attrs={'class': 'form-control', 'min': '30', 'max': '50', 'placeholder': '42'}),
+    )
+
     class Meta:
         model = Customer
-        fields = ['name', 'phone', 'additional_info']
+        fields = ['name', 'phone', 'additional_info', 'height_cm', 'weight_kg', 'rider_level', 'shoe_size']
         widgets = {
             'name': forms.TextInput(attrs={'class': 'form-control'}),
             'phone': forms.TextInput(attrs={'class': 'form-control'}),
@@ -104,6 +134,9 @@ class CustomerForm(forms.ModelForm):
             self.add_error('phone', 'Клиент с таким номером уже существует.')
 
         return cleaned_data
+
+    def clean_rider_level(self):
+        return self.cleaned_data.get('rider_level') or ''
 
     def save(self, commit=True):
         customer = super().save(commit=False)

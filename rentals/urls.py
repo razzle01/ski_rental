@@ -12,6 +12,7 @@ from .views import (
     rental_item_remove,
     rental_item_service,
     rental_list,
+    rental_recommendation,
 )
 
 urlpatterns = [
@@ -19,6 +20,7 @@ urlpatterns = [
     path('new/', rental_create, name='rental_create'),
     path('customer-lookup/', rental_customer_lookup, name='rental_customer_lookup'),
     path('item-lookup/', rental_item_lookup, name='rental_item_lookup'),
+    path('recommendation/', rental_recommendation, name='rental_recommendation'),
     path('<int:pk>/', rental_detail, name='rental_detail'),
     path('<int:pk>/edit/', rental_edit, name='rental_edit'),
     path('<int:pk>/adjust-price/', rental_adjust_price, name='rental_adjust_price'),

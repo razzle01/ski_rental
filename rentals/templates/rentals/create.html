@@ -51,6 +51,26 @@
                             {{ form.customer_additional_info }}
                             {% if form.customer_additional_info.errors %}<div class="text-danger small mt-1">{{ form.customer_additional_info.errors|join:", " }}</div>{% endif %}
                         </div>
+                        <div class="col-6 col-md-3">
+                            <label class="form-label" for="{{ form.customer_height_cm.id_for_label }}">Рост (см)</label>
+                            {{ form.customer_height_cm }}
+                            {% if form.customer_height_cm.errors %}<div class="text-danger small mt-1">{{ form.customer_height_cm.errors|join:", " }}</div>{% endif %}
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <label class="form-label" for="{{ form.customer_weight_kg.id_for_label }}">Вес (кг)</label>
+                            {{ form.customer_weight_kg }}
+                            {% if form.customer_weight_kg.errors %}<div class="text-danger small mt-1">{{ form.customer_weight_kg.errors|join:", " }}</div>{% endif %}
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <label class="form-label" for="{{ form.customer_rider_level.id_for_label }}">Уровень катания</label>
+                            {{ form.customer_rider_level }}
+                            {% if form.customer_rider_level.errors %}<div class="text-danger small mt-1">{{ form.customer_rider_level.errors|join:", " }}</div>{% endif %}
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <label class="form-label" for="{{ form.customer_shoe_size.id_for_label }}">Размер ноги (EU)</label>
+                            {{ form.customer_shoe_size }}
+                            {% if form.customer_shoe_size.errors %}<div class="text-danger small mt-1">{{ form.customer_shoe_size.errors|join:", " }}</div>{% endif %}
+                        </div>
                     </div>
 
                     <hr class="my-4">
@@ -69,6 +89,13 @@
 
                     <hr class="my-4">
                     <h2 class="h5 mb-3">Выбор инвентаря</h2>
+
+                    <div id="rec-section" class="d-none mb-4">
+                        <h3 class="h6 mb-2 text-primary">Рекомендация</h3>
+                        <div id="rec-cards" class="row g-2"></div>
+                        <div id="rec-feedback" class="small mt-2 d-none"></div>
+                    </div>
+
                     <div class="mb-3">
                         <label class="form-label" for="{{ form.qr_scan_value.id_for_label }}">Добавить по коду инвентаря</label>
                         <div class="input-group">
@@ -98,14 +125,17 @@
                                         <div id="inventory-group-{{ forloop.counter }}" class="p-2 d-none">
                                             <div class="d-flex flex-column gap-2">
                                                 {% for item in group.items %}
-                                                    <label class="form-check mb-0">
+                                                    <label class="form-check mb-0 d-flex align-items-center gap-2">
                                                         <input
-                                                            class="form-check-input"
+                                                            class="form-check-input flex-shrink-0"
                                                             type="checkbox"
                                                             name="items"
                                                             value="{{ item.id }}"
                                                             {% if item.checked %}checked{% endif %}
                                                         >
+                                                        {% if item.image_url %}
+                                                            <img src="{{ item.image_url }}" alt="" style="height:40px;width:56px;object-fit:cover;border-radius:4px;flex-shrink:0;">
+                                                        {% endif %}
                                                         <span class="form-check-label">{{ item.label }}</span>
                                                     </label>
                                                 {% endfor %}
@@ -163,6 +193,10 @@
         0% { background-color: rgba(25, 135, 84, 0.25); }
         100% { background-color: transparent; }
     }
+
+    .rec-card { cursor: pointer; transition: box-shadow .15s; }
+    .rec-card:hover { box-shadow: 0 0 0 2px #0d6efd44; }
+    .rec-card.selected { box-shadow: 0 0 0 2px #0d6efd; }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
 {% if not selected_customer %}
@@ -244,6 +278,19 @@
                 unlockField(node);
                 fieldState[key].locked = false;
                 fieldState[key].autoValue = '';
+            }
+        });
+
+        // fill rider fields without locking them
+        const riderFields = customer.rider_fields || {};
+        ['height_cm', 'weight_kg', 'rider_level', 'shoe_size'].forEach(key => {
+            const node = document.querySelector(`[data-rider-field="${key}"]`);
+            if (!node) return;
+            const val = riderFields[key];
+            if (val !== undefined && val !== '' && val !== null) {
+                node.value = val;
+                node.dispatchEvent(new Event('input'));
+                node.dispatchEvent(new Event('change'));
             }
         });
     };
@@ -517,6 +564,175 @@
         selectByManualCodes();
     });
     closeButton.addEventListener('click', stopScanner);
+})();
+</script>
+<script>
+(() => {
+    const formNode = document.getElementById('rental-create-form');
+    const recSection = document.getElementById('rec-section');
+    const recCards = document.getElementById('rec-cards');
+    const recFeedback = document.getElementById('rec-feedback');
+
+    if (!formNode || !recSection || !recCards) return;
+
+    const heightInput = formNode.querySelector('[data-rider-field="height_cm"]');
+    const weightInput = formNode.querySelector('[data-rider-field="weight_kg"]');
+    const levelSelect = formNode.querySelector('[data-rider-field="rider_level"]');
+    const shoeInput  = formNode.querySelector('[data-rider-field="shoe_size"]');
+
+    if (!heightInput || !weightInput || !levelSelect || !shoeInput) return;
+
+    const showFeedback = (text, type = 'warning') => {
+        if (!recFeedback) return;
+        recFeedback.className = `small mt-2 text-${type}`;
+        recFeedback.textContent = text;
+        recFeedback.classList.remove('d-none');
+    };
+    const hideFeedback = () => recFeedback && recFeedback.classList.add('d-none');
+
+    const getGroupCheckbox = (itemId) =>
+        formNode.querySelector(`input[name="items"][value="${itemId}"]`);
+
+    const openGroupOf = (checkbox) => {
+        const groupContent = checkbox.closest('[id^="inventory-group-"]');
+        if (groupContent && groupContent.classList.contains('d-none')) {
+            const btn = formNode.querySelector(`[data-target-id="${groupContent.id}"]`);
+            if (btn) btn.click();
+        }
+    };
+
+    const allGroupChecked = (itemIds) =>
+        itemIds.every(id => { const cb = getGroupCheckbox(id); return cb && cb.checked; });
+
+    const syncSetCard = (card, itemIds, checked) => {
+        card.classList.toggle('selected', checked);
+        itemIds.forEach(id => {
+            const cb = getGroupCheckbox(id);
+            if (!cb) return;
+            cb.checked = checked;
+            if (checked) openGroupOf(cb);
+        });
+    };
+
+    const makeItemRow = (item) => {
+        const img = item.image_url
+            ? `<img src="${item.image_url}" alt="" style="height:40px;width:56px;object-fit:cover;border-radius:3px;flex-shrink:0;">`
+            : `<div style="height:40px;width:56px;flex-shrink:0;"></div>`;
+        return `
+            <div class="d-flex align-items-center gap-2 py-1 border-bottom">
+                ${img}
+                <div class="flex-grow-1 small lh-sm">
+                    <div class="fw-semibold">${item.brand} ${item.model}</div>
+                    <div class="text-muted">${item.size} · ${item.price_day} ₽/сут</div>
+                </div>
+            </div>`;
+    };
+
+    const renderSets = (skiSets, snowboardSets) => {
+        recCards.innerHTML = '';
+        hideFeedback();
+
+        const allSets = [
+            ...skiSets.map(s => ({ type: 'ski', set: s })),
+            ...snowboardSets.map(s => ({ type: 'snowboard', set: s })),
+        ];
+
+        if (!allSets.length) {
+            recSection.classList.add('d-none');
+            showFeedback('Подходящих комплектов не найдено.');
+            return;
+        }
+
+        recSection.classList.remove('d-none');
+
+        allSets.forEach(({ type, set }) => {
+            const items = (type === 'ski'
+                ? [set.ski, set.boots, set.poles]
+                : [set.snowboard, set.boots]
+            ).filter(Boolean);
+
+            const itemIds = items.map(i => i.id);
+            const isChecked = allGroupChecked(itemIds);
+            const label = type === 'ski' ? 'Лыжный комплект' : 'Сноубордический комплект';
+
+            const col = document.createElement('div');
+            col.className = 'col-12 col-md-6';
+            col.innerHTML = `
+                <div class="card rec-card border${isChecked ? ' selected' : ''}">
+                    <div class="card-body p-2">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <span class="fw-semibold small text-primary">${label}</span>
+                            <div class="form-check mb-0">
+                                <input class="form-check-input rec-set-cb" type="checkbox" ${isChecked ? 'checked' : ''}>
+                                <label class="form-check-label small">Выбрать комплект</label>
+                            </div>
+                        </div>
+                        <div class="set-items">${items.map(makeItemRow).join('')}</div>
+                    </div>
+                </div>`;
+
+            const card = col.querySelector('.rec-card');
+            const cb = col.querySelector('.rec-set-cb');
+
+            cb.addEventListener('change', () => syncSetCard(card, itemIds, cb.checked));
+
+            card.addEventListener('click', (e) => {
+                if (e.target === cb || e.target.tagName === 'LABEL') return;
+                cb.checked = !cb.checked;
+                cb.dispatchEvent(new Event('change'));
+            });
+
+            itemIds.forEach(id => {
+                const groupCb = getGroupCheckbox(id);
+                if (!groupCb) return;
+                groupCb.addEventListener('change', () => {
+                    const nowAll = allGroupChecked(itemIds);
+                    cb.checked = nowAll;
+                    card.classList.toggle('selected', nowAll);
+                });
+            });
+
+            recCards.appendChild(col);
+        });
+    };
+
+    let debounceTimer = null;
+
+    const runRecommendation = async () => {
+        const height = parseInt(heightInput.value, 10);
+        const weight = parseInt(weightInput.value, 10);
+        const level  = levelSelect.value;
+        const shoe   = parseFloat(shoeInput.value);
+
+        if (!height || !weight || !level || !shoe) {
+            recSection.classList.add('d-none');
+            return;
+        }
+
+        try {
+            const params = new URLSearchParams({ height, weight, level, shoe_size: shoe });
+            const resp = await fetch(`{% url 'rental_recommendation' %}?${params}`, {
+                headers: { 'X-Requested-With': 'XMLHttpRequest' },
+            });
+            const data = await resp.json();
+            if (!data.ok) { recSection.classList.add('d-none'); return; }
+            renderSets(data.ski_sets || [], data.snowboard_sets || []);
+        } catch {
+            recSection.classList.add('d-none');
+        }
+    };
+
+    const scheduleRecommendation = () => {
+        clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(runRecommendation, 400);
+    };
+
+    heightInput.addEventListener('input', scheduleRecommendation);
+    weightInput.addEventListener('input', scheduleRecommendation);
+    levelSelect.addEventListener('change', scheduleRecommendation);
+    shoeInput.addEventListener('input', scheduleRecommendation);
+
+    if (heightInput.value && weightInput.value && levelSelect.value && shoeInput.value) runRecommendation();
 })();
 </script>
 {% endblock %}

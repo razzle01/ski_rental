@@ -70,6 +70,7 @@
             <thead class="table-light">
                 <tr>
                     <th>Тип</th>
+                    <th></th>
                     <th>Пол</th>
                     <th>Бренд</th>
                     <th>Модель</th>
@@ -83,6 +84,11 @@
                 {% for item in items %}
                     <tr>
                         <td>{{ item.get_kind_display }}</td>
+                        <td>
+                            {% if item.image_url %}
+                                <img src="{{ item.image_url }}" alt="" style="height:40px;width:56px;object-fit:cover;border-radius:4px;">
+                            {% endif %}
+                        </td>
                         <td>{{ item.get_sex_display }}</td>
                         <td>{{ item.brand|default:"—" }}</td>
                         <td>{{ item.model }}</td>
@@ -105,7 +111,7 @@
                     </tr>
                 {% empty %}
                     <tr>
-                        <td colspan="8" class="text-center text-muted">Инвентарь не найден</td>
+                        <td colspan="9" class="text-center text-muted">Инвентарь не найден</td>
                     </tr>
                 {% endfor %}
             </tbody>

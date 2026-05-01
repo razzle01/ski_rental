@@ -4,11 +4,21 @@ from .constants import COUNTRY_CHOICES, COUNTRY_PHONE_RULES
 
 
 class Customer(models.Model):
+    RIDER_LEVEL_CHOICES = [
+        ('beginner', 'Новичок'),
+        ('intermediate', 'Средний'),
+        ('advanced', 'Продвинутый'),
+    ]
+
     name = models.CharField(max_length=255)
     country = models.CharField(max_length=10, choices=COUNTRY_CHOICES)
     phone_code = models.CharField(max_length=5)
     phone = models.CharField(max_length=20)
     additional_info = models.TextField(blank=True)
+    height_cm = models.PositiveSmallIntegerField(null=True, blank=True)
+    weight_kg = models.PositiveSmallIntegerField(null=True, blank=True)
+    rider_level = models.CharField(max_length=20, choices=RIDER_LEVEL_CHOICES, blank=True, default='')
+    shoe_size = models.PositiveSmallIntegerField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
