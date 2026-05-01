@@ -105,8 +105,8 @@ def rental_create(request):
         form = RentalForm(request.POST, locked_customer=selected_customer)
         if form.is_valid():
             rider_data = {
-                'height_cm': form.cleaned_data.get('customer_height_cm') or None,
-                'shoe_size': form.cleaned_data.get('customer_shoe_size') or None,
+                'height_cm': form.cleaned_data.get('customer_height_cm'),
+                'shoe_size': form.cleaned_data.get('customer_shoe_size'),
             }
             try:
                 if has_customer_context:

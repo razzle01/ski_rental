@@ -30,6 +30,14 @@
                     <td>{{ customer.additional_info|default:"—" }}</td>
                 </tr>
                 <tr>
+                    <th>Рост</th>
+                    <td>{% if customer.height_cm %}{{ customer.height_cm }} см{% else %}—{% endif %}</td>
+                </tr>
+                <tr>
+                    <th>Размер ноги</th>
+                    <td>{% if customer.shoe_size %}EU {{ customer.shoe_size }}{% else %}—{% endif %}</td>
+                </tr>
+                <tr>
                     <th>Дата создания</th>
                     <td>{{ customer.created_at|date:"d.m.Y H:i" }}</td>
                 </tr>

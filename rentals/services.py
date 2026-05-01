@@ -348,8 +348,8 @@ def create_rental_with_customer_data(*, customer_data, deposit_type, start_at, s
                 phone_code=customer_data['phone_code'],
                 phone=customer_data['phone'],
                 additional_info=customer_data.get('additional_info', ''),
-                height_cm=customer_data.get('height_cm') or None,
-                shoe_size=customer_data.get('shoe_size') or None,
+                height_cm=customer_data.get('height_cm'),
+                shoe_size=customer_data.get('shoe_size'),
             )
         else:
             enrich_customer_empty_fields(customer, customer_data)
