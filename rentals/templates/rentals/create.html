@@ -209,6 +209,7 @@
     .rec-card { cursor: pointer; transition: box-shadow .15s; }
     .rec-card:hover { box-shadow: 0 0 0 2px #0d6efd44; }
     .rec-card.selected { box-shadow: 0 0 0 2px #0d6efd; }
+    select option:disabled { color: #6c757d; }
 </style>
 {% if not selected_customer %}
 <script>
@@ -605,6 +606,41 @@
         selectByManualCodes();
     });
     closeButton.addEventListener('click', stopScanner);
+})();
+</script>
+<script>
+(() => {
+    const formNode = document.getElementById('rental-create-form');
+    if (!formNode) return;
+
+    const levelSelect = formNode.querySelector('[data-rider-field="rider_level"]');
+    const styleSelect = formNode.querySelector('[data-rider-field="riding_style"]');
+    if (!levelSelect || !styleSelect) return;
+
+    const allowedStylesByLevel = {
+        beginner: ['piste'],
+        intermediate: ['piste', 'universal'],
+        advanced: ['piste', 'universal', 'freeride'],
+    };
+
+    const syncRidingStyleOptions = () => {
+        const allowedStyles = allowedStylesByLevel[levelSelect.value] || ['piste', 'universal', 'freeride'];
+        const currentStyle = styleSelect.value;
+
+        Array.from(styleSelect.options).forEach((option) => {
+            if (!option.value) return;
+            option.disabled = !allowedStyles.includes(option.value);
+        });
+
+        if (currentStyle && !allowedStyles.includes(currentStyle)) {
+            styleSelect.value = allowedStyles[0] || '';
+            styleSelect.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+    };
+
+    levelSelect.addEventListener('change', syncRidingStyleOptions);
+    styleSelect.addEventListener('change', syncRidingStyleOptions);
+    syncRidingStyleOptions();
 })();
 </script>
 <script>

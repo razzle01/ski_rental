@@ -23,6 +23,12 @@ _RIDING_STYLE_CHOICES = [
     ('freeride', 'Фрирайд'),
 ]
 
+_ALLOWED_RIDING_STYLES_BY_LEVEL = {
+    'beginner': {'piste'},
+    'intermediate': {'piste', 'universal'},
+    'advanced': {'piste', 'universal', 'freeride'},
+}
+
 
 def _phone_code_choices():
     choices = [('', 'код')]
@@ -230,6 +236,13 @@ class RentalForm(forms.ModelForm):
         selected_items = cleaned_data.get('items')
         if not selected_items:
             self.add_error('items', 'Выберите хотя бы один предмет инвентаря.')
+
+        rider_level = cleaned_data.get('customer_rider_level')
+        riding_style = cleaned_data.get('customer_riding_style')
+        if rider_level and riding_style:
+            allowed_styles = _ALLOWED_RIDING_STYLES_BY_LEVEL.get(rider_level, set())
+            if riding_style not in allowed_styles:
+                self.add_error('customer_riding_style', 'Этот стиль недоступен для выбранного уровня катания.')
 
         return cleaned_data
 

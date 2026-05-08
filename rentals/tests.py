@@ -137,6 +137,43 @@ class RentalFormValidationTests(TestCase):
         self.assertFalse(form.is_valid())
         self.assertIn('customer_phone_code', form.errors)
 
+    @patch('rentals.services.timezone.now')
+    def test_beginner_can_only_choose_piste_style(self, mocked_now):
+        mocked_now.return_value = self._aware(2026, 2, 24, 17, 30)
+        data = self._base_form_data()
+        data['customer_rider_level'] = 'beginner'
+        data['customer_riding_style'] = 'universal'
+
+        form = RentalForm(data=data)
+
+        self.assertFalse(form.is_valid())
+        self.assertIn(
+            'Этот стиль недоступен для выбранного уровня катания.',
+            form.errors['customer_riding_style'],
+        )
+
+    @patch('rentals.services.timezone.now')
+    def test_intermediate_can_choose_piste_or_universal_style(self, mocked_now):
+        mocked_now.return_value = self._aware(2026, 2, 24, 17, 30)
+        data = self._base_form_data()
+        data['customer_rider_level'] = 'intermediate'
+        data['customer_riding_style'] = 'universal'
+
+        form = RentalForm(data=data)
+
+        self.assertTrue(form.is_valid())
+
+    @patch('rentals.services.timezone.now')
+    def test_advanced_can_choose_freeride_style(self, mocked_now):
+        mocked_now.return_value = self._aware(2026, 2, 24, 17, 30)
+        data = self._base_form_data()
+        data['customer_rider_level'] = 'advanced'
+        data['customer_riding_style'] = 'freeride'
+
+        form = RentalForm(data=data)
+
+        self.assertTrue(form.is_valid())
+
 
 class PricingServiceTests(TestCase):
     def _aware(self, year, month, day, hour, minute=0):
