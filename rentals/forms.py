@@ -17,6 +17,12 @@ _RIDER_LEVEL_CHOICES = [
     ('advanced', 'Продвинутый'),
 ]
 
+_RIDING_STYLE_CHOICES = [
+    ('piste', 'Трассовый'),
+    ('universal', 'Универсальный'),
+    ('freeride', 'Фрирайд'),
+]
+
 
 def _phone_code_choices():
     choices = [('', 'код')]
@@ -68,21 +74,21 @@ class RentalForm(forms.ModelForm):
     )
     customer_height_cm = forms.IntegerField(
         required=False,
-        min_value=100,
+        min_value=90,
         max_value=250,
         widget=forms.NumberInput(attrs={
             'class': 'form-control',
-            'min': '100', 'max': '250',
+            'min': '90', 'max': '250',
             'data-rider-field': 'height_cm',
         }),
     )
     customer_weight_kg = forms.IntegerField(
         required=False,
-        min_value=20,
+        min_value=15,
         max_value=250,
         widget=forms.NumberInput(attrs={
             'class': 'form-control',
-            'min': '20', 'max': '250',
+            'min': '15', 'max': '250',
             'data-rider-field': 'weight_kg',
         }),
     )
@@ -92,13 +98,19 @@ class RentalForm(forms.ModelForm):
         initial='beginner',
         widget=forms.Select(attrs={'class': 'form-select', 'data-rider-field': 'rider_level'}),
     )
+    customer_riding_style = forms.ChoiceField(
+        required=False,
+        choices=_RIDING_STYLE_CHOICES,
+        initial='piste',
+        widget=forms.Select(attrs={'class': 'form-select', 'data-rider-field': 'riding_style'}),
+    )
     customer_shoe_size = forms.IntegerField(
         required=False,
-        min_value=30,
+        min_value=16,
         max_value=50,
         widget=forms.NumberInput(attrs={
             'class': 'form-control',
-            'min': '30', 'max': '50',
+            'min': '16', 'max': '50',
             'data-rider-field': 'shoe_size',
         }),
     )

@@ -24,10 +24,6 @@ def get_filtered_inventory(params):
     if kind in {code for code, _label in InventoryItem.TYPE_CHOICES}:
         queryset = queryset.filter(kind=kind)
 
-    sex = (params.get('sex') or '').strip()
-    if sex in {code for code, _label in InventoryItem.SEX_CHOICES}:
-        queryset = queryset.filter(sex=sex)
-
     price_min = (params.get('price_min') or '').strip()
     if price_min:
         try:
@@ -55,7 +51,6 @@ def get_filtered_inventory(params):
         ]
         query_filter = (
             Q(kind__icontains=query)
-            | Q(sex__icontains=query)
             | Q(brand__icontains=query)
             | Q(model__icontains=query)
             | Q(size__icontains=query)

@@ -25,11 +25,6 @@ class InventoryItem(models.Model):
         ('snowboard_boots', 'Ботинки сноубордические'),
     ]
 
-    SEX_CHOICES = [
-        ('male', 'Мужской'),
-        ('female', 'Женский'),
-    ]
-
     inventory_code_validator = RegexValidator(
         regex=r'^\d{6}$',
         message='Inventory code must contain exactly 6 digits.',
@@ -45,10 +40,10 @@ class InventoryItem(models.Model):
     )
     qr_token = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     kind = models.CharField(max_length=30, choices=TYPE_CHOICES)
-    sex = models.CharField(max_length=10, choices=SEX_CHOICES, default='male')
     brand = models.CharField(max_length=100, blank=True)
     model = models.CharField(max_length=100)
     size = models.CharField(max_length=50, blank=True)
+    width = models.CharField(max_length=50, null=True, blank=True)
     image_url = models.CharField(max_length=500, blank=True, default='')
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='available')
     price_day = models.DecimalField(max_digits=10, decimal_places=2, default=0)

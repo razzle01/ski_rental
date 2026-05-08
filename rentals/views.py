@@ -400,13 +400,17 @@ def rental_recommendation(request):
     if level not in ('beginner', 'intermediate', 'advanced'):
         return JsonResponse({'ok': False, 'error': 'Недопустимое значение level.'}, status=400)
 
+    style = request.GET.get('style', '').strip() or None
+    if style and style not in ('piste', 'universal', 'freeride'):
+        return JsonResponse({'ok': False, 'error': 'Недопустимое значение style.'}, status=400)
+
     available = list(InventoryItem.objects.filter(status='available'))
     by_kind = {}
     for item in available:
         by_kind.setdefault(item.kind, []).append(item)
 
-    skis       = recommend_skis(height, level, by_kind.get('ski', []), weight_kg=weight)
-    boards     = recommend_snowboards(height, level, by_kind.get('snowboard', []), weight_kg=weight)
+    skis       = recommend_skis(height, level, by_kind.get('ski', []), weight_kg=weight, style=style)
+    boards     = recommend_snowboards(height, level, by_kind.get('snowboard', []), weight_kg=weight, style=style)
     ski_boots  = recommend_boots(shoe_size, by_kind.get('boots', []))
     sb_boots   = recommend_boots(shoe_size, by_kind.get('snowboard_boots', []))
     poles      = recommend_poles(height, by_kind.get('poles', []))

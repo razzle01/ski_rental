@@ -47,18 +47,21 @@
                     <th>Бренд</th>
                     <td>{{ item.brand|default:"—" }}</td>
                 </tr>
-                <tr>
-                    <th>Пол</th>
-                    <td>{{ item.get_sex_display }}</td>
-                </tr>
+
                 <tr>
                     <th>Модель</th>
                     <td>{{ item.model }}</td>
                 </tr>
                 <tr>
-                    <th>Размер</th>
+                    <th>{% if item.kind == 'ski' or item.kind == 'snowboard' %}Длина{% else %}Размер{% endif %}</th>
                     <td>{{ item.size|default:"—" }}</td>
                 </tr>
+                {% if item.kind == 'ski' or item.kind == 'snowboard' %}
+                <tr>
+                    <th>Ширина</th>
+                    <td>{{ item.width|default:"—" }}</td>
+                </tr>
+                {% endif %}
 
                 <tr>
                     <th>Цена за сутки</th>

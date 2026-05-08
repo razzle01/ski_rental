@@ -17,7 +17,8 @@
                     {% endif %}
 
                     {% for field in form %}
-                        <div class="mb-3">
+                        <div class="mb-3{% if field.html_name == 'width' %} js-width-field{% endif %}"
+                             {% if field.html_name == 'width' %}style="display:none"{% endif %}>
                             <label class="form-label{% if field.html_name == 'size' %} js-size-label{% endif %}"
                                    for="{{ field.id_for_label }}">{{ field.label }}</label>
                             {{ field }}
@@ -40,11 +41,15 @@
 (() => {
     const kindSelect = document.getElementById('{{ form.kind.id_for_label }}');
     const sizeLabel = document.querySelector('.js-size-label');
-    if (!kindSelect || !sizeLabel) return;
-    const defaultLabel = sizeLabel.textContent;
+    const widthField = document.querySelector('.js-width-field');
+    if (!kindSelect) return;
+    const defaultLabel = sizeLabel ? sizeLabel.textContent : '';
+    const SKI_SNOWBOARD = new Set(['ski', 'snowboard']);
 
     const update = () => {
-        sizeLabel.textContent = kindSelect.value === 'ski' ? 'Длина лыж (см)' : defaultLabel;
+        const kind = kindSelect.value;
+        if (sizeLabel) sizeLabel.textContent = SKI_SNOWBOARD.has(kind) ? 'Длина (см)' : defaultLabel;
+        if (widthField) widthField.style.display = SKI_SNOWBOARD.has(kind) ? '' : 'none';
     };
     kindSelect.addEventListener('change', update);
     update();

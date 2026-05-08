@@ -62,9 +62,14 @@
                             {% if form.customer_weight_kg.errors %}<div class="text-danger small mt-1">{{ form.customer_weight_kg.errors|join:", " }}</div>{% endif %}
                         </div>
                         <div class="col-6 col-md-3">
-                            <label class="form-label" for="{{ form.customer_rider_level.id_for_label }}">Катание</label>
+                            <label class="form-label" for="{{ form.customer_rider_level.id_for_label }}">Уровень катания</label>
                             {{ form.customer_rider_level }}
                             {% if form.customer_rider_level.errors %}<div class="text-danger small mt-1">{{ form.customer_rider_level.errors|join:", " }}</div>{% endif %}
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <label class="form-label" for="{{ form.customer_riding_style.id_for_label }}">Стиль катания</label>
+                            {{ form.customer_riding_style }}
+                            {% if form.customer_riding_style.errors %}<div class="text-danger small mt-1">{{ form.customer_riding_style.errors|join:", " }}</div>{% endif %}
                         </div>
                         <div class="col-6 col-md-3">
                             <label class="form-label" for="{{ form.customer_shoe_size.id_for_label }}">Размер ноги (EU)</label>
@@ -345,6 +350,22 @@
 {% endif %}
 <script>
 (() => {
+    const form = document.getElementById('rental-create-form');
+    if (!form) return;
+    form.querySelectorAll('input[type="number"]').forEach(input => {
+        input.addEventListener('change', () => {
+            const val = parseFloat(input.value);
+            if (isNaN(val)) return;
+            const min = input.min !== '' ? parseFloat(input.min) : null;
+            const max = input.max !== '' ? parseFloat(input.max) : null;
+            if (min !== null && val < min) input.value = min;
+            if (max !== null && val > max) input.value = max;
+        });
+    });
+})();
+</script>
+<script>
+(() => {
     const toggles = Array.from(document.querySelectorAll('.inventory-group-toggle'));
     toggles.forEach((button) => {
         const targetId = button.dataset.targetId;
@@ -595,10 +616,11 @@
 
     if (!formNode || !recSection || !recCards) return;
 
-    const heightInput = formNode.querySelector('[data-rider-field="height_cm"]');
-    const weightInput = formNode.querySelector('[data-rider-field="weight_kg"]');
-    const levelSelect = formNode.querySelector('[data-rider-field="rider_level"]');
-    const shoeInput  = formNode.querySelector('[data-rider-field="shoe_size"]');
+    const heightInput  = formNode.querySelector('[data-rider-field="height_cm"]');
+    const weightInput  = formNode.querySelector('[data-rider-field="weight_kg"]');
+    const levelSelect  = formNode.querySelector('[data-rider-field="rider_level"]');
+    const styleSelect  = formNode.querySelector('[data-rider-field="riding_style"]');
+    const shoeInput    = formNode.querySelector('[data-rider-field="shoe_size"]');
 
     if (!heightInput || !weightInput || !levelSelect || !shoeInput) return;
 
@@ -729,8 +751,11 @@
             return;
         }
 
+        const style = styleSelect ? styleSelect.value : '';
+
         try {
             const params = new URLSearchParams({ height, weight, level, shoe_size: shoe });
+            if (style) params.set('style', style);
             const resp = await fetch(`{% url 'rental_recommendation' %}?${params}`, {
                 headers: { 'X-Requested-With': 'XMLHttpRequest' },
             });
@@ -750,6 +775,7 @@
     heightInput.addEventListener('input', scheduleRecommendation);
     weightInput.addEventListener('input', scheduleRecommendation);
     levelSelect.addEventListener('change', scheduleRecommendation);
+    if (styleSelect) styleSelect.addEventListener('change', scheduleRecommendation);
     shoeInput.addEventListener('input', scheduleRecommendation);
 
     if (heightInput.value && weightInput.value && levelSelect.value && shoeInput.value) runRecommendation();

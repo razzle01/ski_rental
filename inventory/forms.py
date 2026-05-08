@@ -19,13 +19,6 @@ class InventoryBaseForm(forms.ModelForm):
         widget=forms.TextInput(attrs={'class': 'form-control'}),
         error_messages={'required': 'Введите бренд.'},
     )
-    sex = forms.ChoiceField(
-        label='Пол',
-        choices=InventoryItem.SEX_CHOICES,
-        required=True,
-        widget=forms.Select(attrs={'class': 'form-select'}),
-        error_messages={'required': 'Выберите пол.'},
-    )
     model = forms.CharField(
         label='Модель',
         required=True,
@@ -37,6 +30,11 @@ class InventoryBaseForm(forms.ModelForm):
         required=True,
         widget=forms.TextInput(attrs={'class': 'form-control'}),
         error_messages={'required': 'Введите размер.'},
+    )
+    width = forms.CharField(
+        label='Ширина',
+        required=False,
+        widget=forms.TextInput(attrs={'class': 'form-control'}),
     )
     image_url = forms.CharField(
         label='Ссылка на изображение',
@@ -55,9 +53,23 @@ class InventoryBaseForm(forms.ModelForm):
         },
     )
 
+    _WIDTH_KINDS = {'ski', 'snowboard'}
+
+    def clean(self):
+        cleaned = super().clean()
+        kind = cleaned.get('kind')
+        width = cleaned.get('width') or None
+        if kind in self._WIDTH_KINDS:
+            if not width:
+                self.add_error('width', 'Введите ширину.')
+            cleaned['width'] = width
+        else:
+            cleaned['width'] = None
+        return cleaned
+
     class Meta:
         model = InventoryItem
-        fields = ['kind', 'sex', 'brand', 'model', 'size', 'image_url', 'price_day']
+        fields = ['kind', 'brand', 'model', 'size', 'width', 'image_url', 'price_day']
 
 
 class InventoryCreateForm(InventoryBaseForm):

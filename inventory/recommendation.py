@@ -3,8 +3,13 @@ Equipment recommendation rules.
 
 Sizes in inventory:
   - ski / snowboard: item.size = length in cm, e.g. "165", "152"
+                     item.width = waist width in mm, e.g. "70", "265"
   - boots / snowboard_boots: item.size = "RU 44", "RU 40.5" or plain "43"
   - poles: item.size = length in cm, e.g. "120"
+
+Riding style width thresholds:
+  Skis (waist mm):       piste ≤80 / universal 81-99 / freeride ≥100
+  Snowboards (waist mm): piste ≤252 / universal 253-264 / freeride ≥265
 """
 
 _SKI_LEVEL_DELTA = {
@@ -19,10 +24,29 @@ _SNOWBOARD_LEVEL_DELTA = {
     'advanced':     (-15,  -5),
 }
 
+_SKI_STYLE_WIDTH = {
+    'piste':     (0,   80),
+    'universal': (81,  99),
+    'freeride':  (100, 9999),
+}
+
+_SNOWBOARD_STYLE_WIDTH = {
+    'piste':     (0,   252),
+    'universal': (253, 264),
+    'freeride':  (265, 9999),
+}
+
 
 def _parse_cm(size_str):
     try:
         return int((size_str or '').strip())
+    except ValueError:
+        return None
+
+
+def _parse_width(width_str):
+    try:
+        return int((width_str or '').strip())
     except ValueError:
         return None
 
@@ -53,16 +77,31 @@ def _by_length(items, min_len, max_len):
             if (l := _parse_cm(item.size)) is not None and min_len <= l <= max_len]
 
 
-def recommend_skis(height_cm, level, skis, weight_kg=None):
+def _filter_by_style_width(items, style, style_map):
+    """Filter items by waist width for riding style. Items without width pass through."""
+    if not style or style not in style_map:
+        return items
+    min_w, max_w = style_map[style]
+    result = []
+    for item in items:
+        w = _parse_width(item.width)
+        if w is None or min_w <= w <= max_w:
+            result.append(item)
+    return result
+
+
+def recommend_skis(height_cm, level, skis, weight_kg=None, style=None):
     min_d, max_d = _SKI_LEVEL_DELTA.get(level, (-20, 10))
     adj = _weight_adj(weight_kg)
-    return _by_length(skis, height_cm + min_d + adj, height_cm + max_d + adj)
+    by_length = _by_length(skis, height_cm + min_d + adj, height_cm + max_d + adj)
+    return _filter_by_style_width(by_length, style, _SKI_STYLE_WIDTH)
 
 
-def recommend_snowboards(height_cm, level, boards, weight_kg=None):
+def recommend_snowboards(height_cm, level, boards, weight_kg=None, style=None):
     min_d, max_d = _SNOWBOARD_LEVEL_DELTA.get(level, (-25, -5))
     adj = _weight_adj(weight_kg)
-    return _by_length(boards, height_cm + min_d + adj, height_cm + max_d + adj)
+    by_length = _by_length(boards, height_cm + min_d + adj, height_cm + max_d + adj)
+    return _filter_by_style_width(by_length, style, _SNOWBOARD_STYLE_WIDTH)
 
 
 def recommend_boots(shoe_size, boots):

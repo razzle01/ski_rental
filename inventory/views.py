@@ -13,7 +13,7 @@ from .models import InventoryItem
 from .selectors import get_filtered_inventory
 from .services import change_item_status, get_inventory_qr_data_uri, write_off_item
 
-_INVENTORY_FILTER_KEYS = ['q', 'kind', 'sex', 'price_min', 'price_max', 'status']
+_INVENTORY_FILTER_KEYS = ['q', 'kind', 'price_min', 'price_max', 'status']
 
 
 def inventory_list(request):
@@ -24,14 +24,12 @@ def inventory_list(request):
     filters = {
         'q': request.GET.get('q', ''),
         'kind': request.GET.get('kind', ''),
-        'sex': request.GET.get('sex', ''),
         'price_min': request.GET.get('price_min', ''),
         'price_max': request.GET.get('price_max', ''),
         'status': request.GET.get('status', ''),
     }
     filter_options = {
         'kind': InventoryItem.TYPE_CHOICES,
-        'sex': InventoryItem.SEX_CHOICES,
         'status': [
             ('available', 'Доступно'),
             ('rented', 'В аренде'),
