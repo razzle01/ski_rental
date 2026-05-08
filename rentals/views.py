@@ -15,6 +15,7 @@ from customers.models import Customer
 from config.filter_session import restore_filters
 from inventory.models import InventoryItem
 from inventory.recommendation import (
+    estimate_binding_din,
     recommend_skis, recommend_snowboards,
     recommend_boots, recommend_poles,
     build_ski_sets, build_snowboard_sets,
@@ -417,6 +418,7 @@ def rental_recommendation(request):
 
     return JsonResponse({
         'ok': True,
+        'binding_din': estimate_binding_din(weight, height_cm=height, level=level, style=style),
         'ski_sets':        build_ski_sets(skis, ski_boots, poles),
         'snowboard_sets':  build_snowboard_sets(boards, sb_boots),
     })

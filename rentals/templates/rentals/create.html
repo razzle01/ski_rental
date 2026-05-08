@@ -76,6 +76,10 @@
                             {{ form.customer_shoe_size }}
                             {% if form.customer_shoe_size.errors %}<div class="text-danger small mt-1">{{ form.customer_shoe_size.errors|join:", " }}</div>{% endif %}
                         </div>
+                        <div class="col-12 col-md-6">
+                            <label class="form-label" for="binding-din-value">Регулировка креплений DIN</label>
+                            <input id="binding-din-value" type="text" class="form-control" value="—" readonly>
+                        </div>
                     </div>
 
                     <hr class="my-4">
@@ -138,13 +142,7 @@
                                             <div class="d-flex flex-column gap-2">
                                                 {% for item in group.items %}
                                                     <label class="form-check mb-0 d-flex align-items-center gap-2">
-                                                        <input
-                                                            class="form-check-input flex-shrink-0"
-                                                            type="checkbox"
-                                                            name="items"
-                                                            value="{{ item.id }}"
-                                                            {% if item.checked %}checked{% endif %}
-                                                        >
+                                                        <input class="form-check-input flex-shrink-0" type="checkbox" name="items" value="{{ item.id }}" {% if item.checked %}checked{% endif %}>
                                                         {% if item.image_url %}
                                                             <img src="{{ item.image_url }}" alt="" loading="lazy" style="height:40px;width:56px;object-fit:cover;border-radius:4px;flex-shrink:0;">
                                                         {% endif %}
@@ -641,6 +639,69 @@
     levelSelect.addEventListener('change', syncRidingStyleOptions);
     styleSelect.addEventListener('change', syncRidingStyleOptions);
     syncRidingStyleOptions();
+})();
+</script>
+<script>
+(() => {
+    const formNode = document.getElementById('rental-create-form');
+    const output = document.getElementById('binding-din-value');
+    if (!formNode || !output) return;
+
+    const heightInput = formNode.querySelector('[data-rider-field="height_cm"]');
+    const weightInput = formNode.querySelector('[data-rider-field="weight_kg"]');
+    const levelSelect = formNode.querySelector('[data-rider-field="rider_level"]');
+    const styleSelect = formNode.querySelector('[data-rider-field="riding_style"]');
+    if (!weightInput || !levelSelect) return;
+
+    const weightTable = [
+        [30, 1.5],
+        [38, 2.0],
+        [48, 2.5],
+        [57, 3.5],
+        [67, 4.5],
+        [79, 5.5],
+        [95, 6.5],
+    ];
+    const levelAdj = { beginner: -0.75, intermediate: 0, advanced: 1 };
+    const styleAdj = { piste: 0, universal: 0.25, freeride: 0.5 };
+
+    const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+    const roundToHalf = (value) => Math.round(value * 2) / 2;
+
+    const estimateDin = () => {
+        const weight = parseInt(weightInput.value, 10);
+        if (!weight || weight <= 0) return null;
+
+        let base = 7.5;
+        for (const [maxWeight, din] of weightTable) {
+            if (weight < maxWeight) {
+                base = din;
+                break;
+            }
+        }
+
+        const height = heightInput ? parseInt(heightInput.value, 10) : null;
+        let heightAdjustment = 0;
+        if (height && height < 150) heightAdjustment = -0.5;
+        if (height && height >= 190) heightAdjustment = 0.5;
+
+        const value = base
+            + heightAdjustment
+            + (levelAdj[levelSelect.value] ?? 0)
+            + (styleAdj[styleSelect ? styleSelect.value : 'piste'] ?? 0);
+        return clamp(roundToHalf(value), 0.75, 12);
+    };
+
+    const renderDin = () => {
+        const din = estimateDin();
+        output.value = din ? din.toFixed(1) : '—';
+    };
+
+    [heightInput, weightInput, levelSelect, styleSelect].filter(Boolean).forEach((node) => {
+        node.addEventListener('input', renderDin);
+        node.addEventListener('change', renderDin);
+    });
+    renderDin();
 })();
 </script>
 <script>

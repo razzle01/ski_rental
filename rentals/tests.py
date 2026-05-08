@@ -11,6 +11,7 @@ from django.utils import timezone
 
 from customers.models import Customer
 from inventory.models import InventoryItem
+from inventory.recommendation import estimate_binding_din
 from rentals.forms import RentalForm
 from rentals.models import Rental, RentalItem
 from rentals.services import (
@@ -173,6 +174,32 @@ class RentalFormValidationTests(TestCase):
         form = RentalForm(data=data)
 
         self.assertTrue(form.is_valid())
+
+
+class BindingDinEstimateTests(TestCase):
+    def test_estimate_binding_din_uses_weight_height_level_and_style(self):
+        self.assertEqual(
+            estimate_binding_din(
+                80,
+                height_cm=180,
+                level='intermediate',
+                style='piste',
+            ),
+            6.5,
+        )
+        self.assertEqual(
+            estimate_binding_din(
+                80,
+                height_cm=190,
+                level='advanced',
+                style='freeride',
+            ),
+            8.5,
+        )
+
+    def test_estimate_binding_din_returns_none_without_weight(self):
+        self.assertIsNone(estimate_binding_din(None, height_cm=180))
+        self.assertIsNone(estimate_binding_din(0, height_cm=180))
 
 
 class PricingServiceTests(TestCase):

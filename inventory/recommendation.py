@@ -36,6 +36,28 @@ _SNOWBOARD_STYLE_WIDTH = {
     'freeride':  (265, 9999),
 }
 
+_BINDING_DIN_BY_WEIGHT = [
+    (30, 1.5),
+    (38, 2.0),
+    (48, 2.5),
+    (57, 3.5),
+    (67, 4.5),
+    (79, 5.5),
+    (95, 6.5),
+]
+
+_BINDING_LEVEL_ADJ = {
+    'beginner': -0.75,
+    'intermediate': 0.0,
+    'advanced': 1.0,
+}
+
+_BINDING_STYLE_ADJ = {
+    'piste': 0.0,
+    'universal': 0.25,
+    'freeride': 0.5,
+}
+
 
 def _parse_cm(size_str):
     try:
@@ -88,6 +110,47 @@ def _filter_by_style_width(items, style, style_map):
         if w is None or min_w <= w <= max_w:
             result.append(item)
     return result
+
+
+def _round_to_half(value):
+    return round(value * 2) / 2
+
+
+def estimate_binding_din(weight_kg, height_cm=None, level='beginner', style='piste'):
+    """
+    Estimate alpine ski binding DIN without boot sole length.
+
+    This is an operational hint for rental staff, not an ISO 11088 setting. A
+    proper binding release value requires boot sole length and technician check.
+    """
+    if weight_kg is None:
+        return None
+
+    weight = int(weight_kg)
+    if weight <= 0:
+        return None
+
+    base = 7.5
+    for max_weight, din in _BINDING_DIN_BY_WEIGHT:
+        if weight < max_weight:
+            base = din
+            break
+
+    height_adj = 0.0
+    if height_cm:
+        height = int(height_cm)
+        if height < 150:
+            height_adj = -0.5
+        elif height >= 190:
+            height_adj = 0.5
+
+    estimated = (
+        base
+        + height_adj
+        + _BINDING_LEVEL_ADJ.get(level, 0.0)
+        + _BINDING_STYLE_ADJ.get(style, 0.0)
+    )
+    return max(0.75, min(12.0, _round_to_half(estimated)))
 
 
 def recommend_skis(height_cm, level, skis, weight_kg=None, style=None):
