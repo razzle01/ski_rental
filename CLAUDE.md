@@ -110,6 +110,7 @@
 - `docker compose up -d --build` проверен: сервис `ski-rental-web` запускается и отвечает на `http://127.0.0.1:8000/`. `SECRET_KEY` в `.env` обернут в одинарные кавычки, поэтому `docker compose config --services` выполняется без предупреждений о символе `$`.
 - `docker-compose.yml` расширен сервисом `db` на `postgres:17-alpine`. Для Docker-окружения используются dev-значения `DB_NAME/DB_USER/DB_PASSWORD=ski_rental`, `web` подключается к PostgreSQL по имени сервиса `db`, данные БД сохраняются в volume `postgres_data`.
 - Docker-PostgreSQL проверен: сервис `db` healthy, миграции применены командой `docker compose exec -T web python manage.py migrate`, `web` успешно стартует поверх контейнерной БД.
+- Добавлен `.env.example` с безопасными шаблонными переменными для Django и PostgreSQL. `.dockerignore` уточнен так, чтобы исключать реальные локальные `.env`-файлы, но не исключать `.env.example`.
 
 ## Цель проекта
 
