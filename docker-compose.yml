@@ -1,0 +1,36 @@
+services:
+  db:
+    image: postgres:17-alpine
+    container_name: ski-rental-db
+    environment:
+      POSTGRES_DB: ski_rental
+      POSTGRES_USER: ski_rental
+      POSTGRES_PASSWORD: ski_rental
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ski_rental -d ski_rental"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  web:
+    build: .
+    image: ski-rental
+    container_name: ski-rental-web
+    env_file:
+      - .env
+    environment:
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: ski_rental
+      DB_USER: ski_rental
+      DB_PASSWORD: ski_rental
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
