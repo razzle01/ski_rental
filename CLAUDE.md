@@ -111,6 +111,8 @@
 - `docker-compose.yml` расширен сервисом `db` на `postgres:17-alpine`. Для Docker-окружения используются dev-значения `DB_NAME/DB_USER/DB_PASSWORD=ski_rental`, `web` подключается к PostgreSQL по имени сервиса `db`, данные БД сохраняются в volume `postgres_data`.
 - Docker-PostgreSQL проверен: сервис `db` healthy, миграции применены командой `docker compose exec -T web python manage.py migrate`, `web` успешно стартует поверх контейнерной БД.
 - Добавлен `.env.example` с безопасными шаблонными переменными для Django и PostgreSQL. `.dockerignore` уточнен так, чтобы исключать реальные локальные `.env`-файлы, но не исключать `.env.example`.
+- Добавлен `README.md` с базовыми Docker-командами для разработки: подготовка `.env`, запуск `docker compose up -d --build`, миграции, создание администратора, просмотр статуса/логов и остановка контейнеров.
+- Старые данные из локальной PostgreSQL-базы перенесены в Docker-БД через `dumpdata`/`loaddata` с исключением `contenttypes` и `auth.Permission`; после импорта в Docker-БД: 7 пользователей, 32 клиента, 102 позиции инвентаря, 20 аренд.
 
 ## Цель проекта
 
