@@ -18,6 +18,24 @@ cp .env.example .env
 docker compose up -d --build
 ```
 
+В составе Docker Compose также поднимается MinIO для будущего хранения изображений инвентаря:
+
+```text
+API:     http://127.0.0.1:9000/
+Console: http://127.0.0.1:9001/
+Bucket:  ski-rental-media
+```
+
+Логин и пароль для локальной разработки задаются в `.env`:
+
+```env
+MINIO_ROOT_USER=ski_rental_minio
+MINIO_ROOT_PASSWORD=ski_rental_minio_password
+MINIO_BUCKET_NAME=ski-rental-media
+```
+
+Сервис `minio-init` автоматически создает bucket и включает публичное чтение файлов из bucket для локальной разработки.
+
 Применить миграции:
 
 ```bash
@@ -58,6 +76,12 @@ docker compose ps
 docker compose logs -f web
 ```
 
+Посмотреть логи MinIO:
+
+```bash
+docker compose logs -f minio
+```
+
 Остановить контейнеры:
 
 ```bash
@@ -71,3 +95,4 @@ docker compose down -v
 ```
 
 Команда `down -v` удаляет volume `postgres_data`, поэтому все данные PostgreSQL из Docker-окружения будут потеряны.
+Она также удаляет volume `minio_data`, поэтому файлы MinIO из Docker-окружения будут потеряны.
