@@ -115,6 +115,7 @@
 - Старые данные из локальной PostgreSQL-базы перенесены в Docker-БД через `dumpdata`/`loaddata` с исключением `contenttypes` и `auth.Permission`; после импорта в Docker-БД: 7 пользователей, 32 клиента, 102 позиции инвентаря, 20 аренд.
 - Для доступа с телефона и работы QR-сканера добавлен HTTPS-прокси `https` на `nginx:1.27-alpine`: внешний адрес для текущей сети `https://172.20.10.3:8443/` проксируется в Django `web:8000`. Добавлен `docker/nginx/https.conf`, в `config/settings.py` настроен `SECURE_PROXY_SSL_HEADER`, dev-сертификат с SAN `IP:172.20.10.3`, `IP:192.168.1.4`, `DNS:localhost` сгенерирован в `docker/certs/` и не предназначен для коммита.
 - Начато подключение MinIO для хранения изображений инвентаря: в `docker-compose.yml` добавлены сервисы `minio` и `minio-init`, данные MinIO сохраняются в volume `minio_data`, API доступен на `http://127.0.0.1:9000/`, консоль на `http://127.0.0.1:9001/`. Init-сервис создает bucket `ski-rental-media` и включает публичное чтение для локальной разработки. Django-модель изображений пока не переведена на MinIO.
+- Django подключен к MinIO на уровне default file storage: добавлена зависимость `django-storages[s3]`, приложение `storages` и настройки S3-compatible backend в `config/settings.py`. В Docker Compose `web` получает `MINIO_STORAGE_ENABLED=True`, внутренний endpoint `http://minio:9000` и публичный endpoint `http://127.0.0.1:9000`; вне Docker storage остается локальным, если флаг не включен.
 
 ## Цель проекта
 

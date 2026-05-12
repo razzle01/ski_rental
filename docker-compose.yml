@@ -26,10 +26,18 @@ services:
       DB_NAME: ski_rental
       DB_USER: ski_rental
       DB_PASSWORD: ski_rental
+      MINIO_STORAGE_ENABLED: "True"
+      MINIO_ENDPOINT_URL: http://minio:9000
+      MINIO_PUBLIC_ENDPOINT_URL: http://127.0.0.1:9000
+      MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:-ski_rental_minio}
+      MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-ski_rental_minio_password}
+      MINIO_BUCKET_NAME: ${MINIO_BUCKET_NAME:-ski-rental-media}
     ports:
       - "8000:8000"
     depends_on:
       db:
+        condition: service_healthy
+      minio:
         condition: service_healthy
 
   https:

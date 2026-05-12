@@ -31,10 +31,16 @@ Bucket:  ski-rental-media
 ```env
 MINIO_ROOT_USER=ski_rental_minio
 MINIO_ROOT_PASSWORD=ski_rental_minio_password
+MINIO_STORAGE_ENABLED=True
+MINIO_ENDPOINT_URL=http://minio:9000
+MINIO_PUBLIC_ENDPOINT_URL=http://127.0.0.1:9000
+MINIO_ACCESS_KEY=ski_rental_minio
+MINIO_SECRET_KEY=ski_rental_minio_password
 MINIO_BUCKET_NAME=ski-rental-media
 ```
 
 Сервис `minio-init` автоматически создает bucket и включает публичное чтение файлов из bucket для локальной разработки.
+В Docker Compose Django обращается к MinIO по внутреннему адресу `http://minio:9000`, а браузер получает ссылки на изображения через `http://127.0.0.1:9000`.
 
 Применить миграции:
 

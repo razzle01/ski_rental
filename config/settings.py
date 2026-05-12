@@ -29,6 +29,7 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    'storages',
     'customers',
     'inventory',
     'rentals',
@@ -128,6 +129,46 @@ STATIC_URL = 'static/'
 
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
+
+MINIO_STORAGE_ENABLED = os.environ.get('MINIO_STORAGE_ENABLED', 'False').lower() in ('1', 'true', 'yes')
+
+if MINIO_STORAGE_ENABLED:
+    MINIO_BUCKET_NAME = os.environ['MINIO_BUCKET_NAME']
+    MINIO_PUBLIC_ENDPOINT_URL = os.environ.get(
+        'MINIO_PUBLIC_ENDPOINT_URL',
+        os.environ['MINIO_ENDPOINT_URL'],
+    ).rstrip('/')
+
+    AWS_ACCESS_KEY_ID = os.environ['MINIO_ACCESS_KEY']
+    AWS_SECRET_ACCESS_KEY = os.environ['MINIO_SECRET_KEY']
+    AWS_STORAGE_BUCKET_NAME = MINIO_BUCKET_NAME
+    AWS_S3_ENDPOINT_URL = os.environ['MINIO_ENDPOINT_URL']
+    AWS_S3_REGION_NAME = os.environ.get('MINIO_REGION_NAME', 'us-east-1')
+    AWS_S3_SIGNATURE_VERSION = 's3v4'
+    AWS_S3_ADDRESSING_STYLE = 'path'
+    AWS_S3_FILE_OVERWRITE = False
+    AWS_DEFAULT_ACL = None
+    AWS_QUERYSTRING_AUTH = False
+    AWS_LOCATION = 'media'
+
+    if '://' in MINIO_PUBLIC_ENDPOINT_URL:
+        public_scheme, public_host = MINIO_PUBLIC_ENDPOINT_URL.split('://', 1)
+    else:
+        public_scheme = 'http'
+        public_host = MINIO_PUBLIC_ENDPOINT_URL
+
+    AWS_S3_URL_PROTOCOL = f'{public_scheme}:'
+    AWS_S3_CUSTOM_DOMAIN = f'{public_host}/{MINIO_BUCKET_NAME}'
+    MEDIA_URL = f'{AWS_S3_URL_PROTOCOL}//{AWS_S3_CUSTOM_DOMAIN}/{AWS_LOCATION}/'
+
+    STORAGES = {
+        'default': {
+            'BACKEND': 'storages.backends.s3.S3Storage',
+        },
+        'staticfiles': {
+            'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage',
+        },
+    }
 
 LOGIN_URL = 'login'
 LOGIN_REDIRECT_URL = 'rental_list'
