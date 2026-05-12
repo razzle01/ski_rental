@@ -44,6 +44,7 @@ class InventoryItem(models.Model):
     model = models.CharField(max_length=100)
     size = models.CharField(max_length=50, blank=True)
     width = models.CharField(max_length=50, null=True, blank=True)
+    image = models.ImageField(upload_to='inventory/', null=True, blank=True)
     image_url = models.CharField(max_length=500, blank=True, default='')
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='available')
     price_day = models.DecimalField(max_digits=10, decimal_places=2, default=0)
@@ -61,6 +62,12 @@ class InventoryItem(models.Model):
         if not title:
             title = self.get_kind_display() or 'Инвентарь'
         return f'https://placehold.co/900x600?text={quote(title)}'
+
+    @property
+    def image_src(self):
+        if self.image:
+            return self.image.url
+        return self.image_url
 
     def save(self, *args, **kwargs):
         is_creating = self._state.adding

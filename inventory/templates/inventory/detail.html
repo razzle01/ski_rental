@@ -93,8 +93,8 @@
 <div class="card shadow-sm mb-4">
     <div class="card-body">
         <h2 class="h5 mb-3">Фото предмета</h2>
-        {% if item.image_url %}
-            <img src="{{ item.image_url }}" alt="Фото предмета {{ item.id }}" class="img-fluid rounded border" style="max-height: 380px; object-fit: cover;">
+        {% if item.image_src %}
+            <img src="{{ item.image_src }}" alt="Фото предмета {{ item.id }}" class="img-fluid rounded border" style="max-height: 380px; object-fit: cover;">
         {% else %}
             <p class="text-muted mb-0">Изображение не задано.</p>
         {% endif %}

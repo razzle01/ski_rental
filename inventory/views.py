@@ -57,7 +57,7 @@ def inventory_list(request):
 
 def inventory_create(request):
     if request.method == 'POST':
-        form = InventoryCreateForm(request.POST)
+        form = InventoryCreateForm(request.POST, request.FILES)
         if form.is_valid():
             item = form.save()
             return redirect('inventory_detail', pk=item.pk)
@@ -70,7 +70,7 @@ def inventory_create(request):
 def inventory_edit(request, pk):
     item = get_object_or_404(InventoryItem, pk=pk)
     if request.method == 'POST':
-        form = InventoryEditForm(request.POST, instance=item)
+        form = InventoryEditForm(request.POST, request.FILES, instance=item)
         if form.is_valid():
             item = form.save()
             return redirect('inventory_detail', pk=item.pk)

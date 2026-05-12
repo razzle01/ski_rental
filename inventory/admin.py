@@ -5,5 +5,5 @@ from .models import InventoryItem
 
 @admin.register(InventoryItem)
 class InventoryItemAdmin(admin.ModelAdmin):
-    list_display = ('id', 'inventory_code', 'qr_token', 'kind', 'brand', 'size', 'status', 'price_day', 'image_url')
+    list_display = ('id', 'inventory_code', 'qr_token', 'kind', 'brand', 'size', 'status', 'price_day', 'image_src')
     readonly_fields = ('inventory_code', 'qr_token')

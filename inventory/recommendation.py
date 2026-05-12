@@ -198,7 +198,7 @@ def _item_detail(item):
         'model': item.model,
         'size': item.size,
         'price_day': str(item.price_day),
-        'image_url': item.image_url,
+        'image_url': item.image_src,
     }
 
 

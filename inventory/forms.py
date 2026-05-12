@@ -36,8 +36,13 @@ class InventoryBaseForm(forms.ModelForm):
         required=False,
         widget=forms.TextInput(attrs={'class': 'form-control'}),
     )
+    image = forms.ImageField(
+        label='Изображение',
+        required=False,
+        widget=forms.ClearableFileInput(attrs={'class': 'form-control'}),
+    )
     image_url = forms.CharField(
-        label='Ссылка на изображение',
+        label='Ссылка на изображение, если файл не загружен',
         required=False,
         widget=forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'https://... или /media/inventory/...'}),
     )
@@ -69,7 +74,7 @@ class InventoryBaseForm(forms.ModelForm):
 
     class Meta:
         model = InventoryItem
-        fields = ['kind', 'brand', 'model', 'size', 'width', 'image_url', 'price_day']
+        fields = ['kind', 'brand', 'model', 'size', 'width', 'image', 'image_url', 'price_day']
 
 
 class InventoryCreateForm(InventoryBaseForm):
