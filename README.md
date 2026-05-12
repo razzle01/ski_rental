@@ -88,6 +88,15 @@ docker compose logs -f web
 docker compose logs -f minio
 ```
 
+Перенести старые локальные изображения инвентаря из `media/inventory/` в MinIO:
+
+```bash
+docker compose run --rm -v "$PWD/media:/app/media:ro" web python manage.py migrate_inventory_images_to_storage --dry-run
+docker compose run --rm -v "$PWD/media:/app/media:ro" web python manage.py migrate_inventory_images_to_storage
+```
+
+Команда переносит только старые ссылки вида `/media/...`, заполняет новое поле `image` и не удаляет локальные файлы.
+
 Остановить контейнеры:
 
 ```bash

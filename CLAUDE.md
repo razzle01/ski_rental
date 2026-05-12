@@ -117,6 +117,7 @@
 - Начато подключение MinIO для хранения изображений инвентаря: в `docker-compose.yml` добавлены сервисы `minio` и `minio-init`, данные MinIO сохраняются в volume `minio_data`, API доступен на `http://127.0.0.1:9000/`, консоль на `http://127.0.0.1:9001/`. Init-сервис создает bucket `ski-rental-media` и включает публичное чтение для локальной разработки. Django-модель изображений пока не переведена на MinIO.
 - Django подключен к MinIO на уровне default file storage: добавлена зависимость `django-storages[s3]`, приложение `storages` и настройки S3-compatible backend в `config/settings.py`. В Docker Compose `web` получает `MINIO_STORAGE_ENABLED=True`, внутренний endpoint `http://minio:9000` и публичный endpoint `http://127.0.0.1:9000`; вне Docker storage остается локальным, если флаг не включен.
 - Для инвентаря добавлено файловое поле `InventoryItem.image` (`ImageField(upload_to='inventory/')`) с миграцией `0016_inventoryitem_image`. Формы создания и редактирования принимают файл через `multipart/form-data`, views передают `request.FILES`, а отображение использует `InventoryItem.image_src`: сначала MinIO-файл, затем старый `image_url` как fallback.
+- Добавлена management command `migrate_inventory_images_to_storage` для переноса старых локальных ссылок `/media/...` в configured default storage. Так как `media/` исключена из Docker-образа, в Docker команду нужно запускать с временным mount: `docker compose run --rm -v "$PWD/media:/app/media:ro" web python manage.py migrate_inventory_images_to_storage`.
 
 ## Цель проекта
 
