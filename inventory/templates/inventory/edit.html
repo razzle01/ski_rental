@@ -17,11 +17,20 @@
                     {% endif %}
 
                     {% for field in form %}
-                        <div class="mb-3{% if field.html_name == 'width' %} js-width-field{% endif %}"
-                             {% if field.html_name == 'width' and item.kind != 'ski' and item.kind != 'snowboard' %}style="display:none"{% endif %}>
+                        <div class="mb-3
+                            {% if field.html_name == 'brand' %}js-brand-field{% endif %}
+                            {% if field.html_name == 'model' %}js-model-field{% endif %}
+                            {% if field.html_name == 'size' %}js-size-wrapper{% endif %}
+                            {% if field.html_name == 'length' %}js-length-field{% endif %}
+                            {% if field.html_name == 'width' %}js-width-field{% endif %}"
+                             {% if field.html_name == 'width' and item.kind != 'ski' and item.kind != 'snowboard' %}style="display:none"{% endif %}
+                             {% if field.html_name == 'length' %}style="display:none"{% endif %}>
                             <label class="form-label{% if field.html_name == 'size' %} js-size-label{% endif %}" for="{{ field.id_for_label }}">
-                                {% if field.html_name == 'size' and item.kind == 'ski' or field.html_name == 'size' and item.kind == 'snowboard' %}
-                                    Длина (см)
+                                {% if field.html_name == 'size' %}
+                                    {% if item.kind == 'ski' or item.kind == 'snowboard' %}Длина (см)
+                                    {% elif item.kind == 'boots' or item.kind == 'snowboard_boots' %}Размер (EU)
+                                    {% elif item.kind == 'poles' %}Размер (см)
+                                    {% else %}Размер{% endif %}
                                 {% else %}
                                     {{ field.label }}
                                 {% endif %}
@@ -44,19 +53,78 @@
 </div>
 <script>
 (() => {
-    const kindSelect = document.getElementById('{{ form.kind.id_for_label }}');
-    const sizeLabel = document.querySelector('.js-size-label');
-    const widthField = document.querySelector('.js-width-field');
+    const CATEGORY_CONFIGS = {{ category_configs_json|safe }};
+
+    const kindSelect  = document.getElementById('{{ form.kind.id_for_label }}');
+    const sizeInput   = document.getElementById('{{ form.size.id_for_label }}');
+    const sizeLabel   = document.querySelector('.js-size-label');
+    const widthInput  = document.getElementById('{{ form.width.id_for_label }}');
+
+    const brandField  = document.querySelector('.js-brand-field');
+    const modelField  = document.querySelector('.js-model-field');
+    const sizeWrapper = document.querySelector('.js-size-wrapper');
+    const lengthField = document.querySelector('.js-length-field');
+    const widthField  = document.querySelector('.js-width-field');
+
     if (!kindSelect) return;
-    const defaultLabel = sizeLabel ? sizeLabel.textContent.trim() : '';
+
+    const defaultSizeLabel = sizeLabel ? sizeLabel.textContent.trim() : 'Размер';
     const SKI_SNOWBOARD = new Set(['ski', 'snowboard']);
+    const TEXT_KINDS    = new Set(['helmet', 'goggles']);
+    const STEP_HALF     = new Set(['boots', 'snowboard_boots']);
+
+    const SIZE_LABELS = {
+        ski: 'Длина (см)', snowboard: 'Длина (см)',
+        boots: 'Размер (EU)', snowboard_boots: 'Размер (EU)',
+        poles: 'Размер (см)', helmet: 'Размер', goggles: 'Размер',
+    };
+
+    function show(el, visible) {
+        if (el) el.style.display = visible ? '' : 'none';
+    }
+
+    function applyBuiltinSize(kind) {
+        if (!sizeInput) return;
+        sizeInput.disabled = false;
+        if (TEXT_KINDS.has(kind)) {
+            sizeInput.type = 'text';
+            sizeInput.removeAttribute('min');
+            sizeInput.removeAttribute('step');
+        } else {
+            sizeInput.type = 'number';
+            sizeInput.min  = '0';
+            sizeInput.step = STEP_HALF.has(kind) ? '0.5' : '1';
+        }
+    }
 
     const update = () => {
-        const kind = kindSelect.value;
-        if (sizeLabel) sizeLabel.textContent = SKI_SNOWBOARD.has(kind) ? 'Длина (см)' : defaultLabel;
-        if (widthField) widthField.style.display = SKI_SNOWBOARD.has(kind) ? '' : 'none';
+        const kind   = kindSelect.value;
+        const config = CATEGORY_CONFIGS[kind];
+
+        if (config !== undefined) {
+            show(brandField,  config.brand);
+            show(modelField,  config.model);
+            show(sizeWrapper, config.size);
+            show(lengthField, config.length);
+            show(widthField,  config.width);
+
+            if (sizeLabel)  sizeLabel.textContent = 'Размер';
+            if (sizeInput)  { sizeInput.style.display = ''; sizeInput.disabled = false; sizeInput.type = 'text'; }
+        } else {
+            show(brandField,  true);
+            show(modelField,  true);
+            show(sizeWrapper, true);
+            show(lengthField, false);
+            show(widthField,  SKI_SNOWBOARD.has(kind));
+
+            if (sizeLabel) sizeLabel.textContent = SIZE_LABELS[kind] || defaultSizeLabel;
+            if (widthInput) { widthInput.type = 'number'; widthInput.min = '0'; widthInput.step = '1'; }
+            applyBuiltinSize(kind);
+        }
     };
+
     kindSelect.addEventListener('change', update);
+    update();
 })();
 </script>
 {% endblock %}

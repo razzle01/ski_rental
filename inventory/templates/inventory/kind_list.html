@@ -1,0 +1,133 @@
+{% extends "base.html" %}
+
+{% block title %}{{ kind_label }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div class="d-flex align-items-center gap-2">
+        <button type="button" onclick="history.back()" class="btn btn-secondary">Назад</button>
+        <h1 class="h2 mb-0">{{ kind_label }}</h1>
+    </div>
+    <a href="{% url 'inventory_create' %}" class="btn btn-primary">Добавить предмет</a>
+</div>
+
+<form method="get" class="card shadow-sm mb-3">
+    <div class="card-body">
+        <div class="row g-3">
+            <div class="col-md-4">
+                <label class="form-label">Поиск</label>
+                <input type="text" name="q" value="{{ filters.q }}" class="form-control" placeholder="Бренд, модель или размер">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label">Цена за сутки: от</label>
+                <input type="number" name="price_min" value="{{ filters.price_min }}" class="form-control" min="0" step="50">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label">Цена за сутки: до</label>
+                <input type="number" name="price_max" value="{{ filters.price_max }}" class="form-control" min="0" step="50">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label">Статус</label>
+                <select name="status" class="form-select">
+                    <option value="">Все</option>
+                    {% for value, label in filter_options.status %}
+                        <option value="{{ value }}" {% if filters.status == value %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+        </div>
+        <div class="d-flex gap-2 mt-3">
+            <button type="submit" class="btn btn-primary">Применить</button>
+            <a href="?clear=1" class="btn btn-outline-secondary">Сбросить</a>
+        </div>
+    </div>
+</form>
+
+<div class="card shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-striped table-hover mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th></th>
+                    {% if not cat_config or cat_config.brand %}<th>Бренд</th>{% endif %}
+                    {% if not cat_config or cat_config.model %}<th>Модель</th>{% endif %}
+                    {% if not cat_config %}
+                        {% if has_width %}
+                            <th>Длина (см)</th>
+                        {% elif kind == 'boots' or kind == 'snowboard_boots' %}
+                            <th>Размер (EU)</th>
+                        {% elif kind == 'helmet' or kind == 'goggles' %}
+                            <th>Размер</th>
+                        {% else %}
+                            <th>Размер (см)</th>
+                        {% endif %}
+                    {% else %}
+                        {% if cat_config.size %}<th>Размер</th>{% endif %}
+                        {% if cat_config.length %}<th>Длина (см)</th>{% endif %}
+                    {% endif %}
+                    {% if has_width %}<th>Ширина (мм)</th>{% endif %}
+                    <th>Цена за сутки (₽)</th>
+                    <th>Статус</th>
+                    <th>Действия</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in items %}
+                    <tr>
+                        <td>
+                            {% if item.image %}
+                                <img src="{{ item.image.url }}" alt="" loading="lazy" style="height:40px;width:56px;object-fit:cover;border-radius:4px;">
+                            {% endif %}
+                        </td>
+                        {% if not cat_config or cat_config.brand %}<td>{{ item.brand|default:"—" }}</td>{% endif %}
+                        {% if not cat_config or cat_config.model %}<td>{{ item.model }}</td>{% endif %}
+                        {% if not cat_config %}<td>{{ item.size|default:"—" }}</td>
+                        {% else %}
+                            {% if cat_config.size %}<td>{{ item.size|default:"—" }}</td>{% endif %}
+                            {% if cat_config.length %}<td>{{ item.length|default:"—" }}</td>{% endif %}
+                        {% endif %}
+                        {% if has_width %}<td>{{ item.width|default:"—" }}</td>{% endif %}
+                        <td>{{ item.price_day }}</td>
+                        <td>
+                            {% if item.status == 'available' %}Доступно
+                            {% elif item.status == 'rented' %}В аренде
+                            {% elif item.status == 'service' %}Сервис
+                            {% else %}Списан
+                            {% endif %}
+                        </td>
+                        <td>
+                            <a href="{% url 'inventory_detail' item.id %}" class="btn btn-outline-primary btn-sm">Открыть</a>
+                        </td>
+                    </tr>
+                {% empty %}
+                    <tr>
+                        <td colspan="{{ col_count }}" class="text-center text-muted py-3">Ничего не найдено</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% if page_obj.paginator.num_pages > 1 %}
+<nav class="mt-3">
+    <ul class="pagination justify-content-center mb-0">
+        <li class="page-item {% if not page_obj.has_previous %}disabled{% endif %}">
+            {% if page_obj.has_previous %}<a class="page-link" href="?page={{ page_obj.previous_page_number }}&{{ page_query_string }}">‹</a>{% else %}<span class="page-link">‹</span>{% endif %}
+        </li>
+        {% for num in page_obj.paginator.page_range %}
+            {% if num == page_obj.number %}
+                <li class="page-item active"><span class="page-link">{{ num }}</span></li>
+            {% elif num == 1 or num == page_obj.paginator.num_pages or num >= page_obj.number|add:"-2" and num <= page_obj.number|add:"2" %}
+                <li class="page-item"><a class="page-link" href="?page={{ num }}&{{ page_query_string }}">{{ num }}</a></li>
+            {% elif num == page_obj.number|add:"-3" or num == page_obj.number|add:"3" %}
+                <li class="page-item disabled"><span class="page-link">…</span></li>
+            {% endif %}
+        {% endfor %}
+        <li class="page-item {% if not page_obj.has_next %}disabled{% endif %}">
+            {% if page_obj.has_next %}<a class="page-link" href="?page={{ page_obj.next_page_number }}&{{ page_query_string }}">›</a>{% else %}<span class="page-link">›</span>{% endif %}
+        </li>
+    </ul>
+</nav>
+{% endif %}
+{% endblock %}

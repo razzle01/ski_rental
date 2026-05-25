@@ -43,15 +43,19 @@
                     <th class="w-25">Тип</th>
                     <td>{{ item.get_kind_display }}</td>
                 </tr>
+                {% if not cat_config or cat_config.brand %}
                 <tr>
                     <th>Бренд</th>
                     <td>{{ item.brand|default:"—" }}</td>
                 </tr>
-
+                {% endif %}
+                {% if not cat_config or cat_config.model %}
                 <tr>
                     <th>Модель</th>
                     <td>{{ item.model }}</td>
                 </tr>
+                {% endif %}
+                {% if not cat_config %}
                 <tr>
                     <th>{% if item.kind == 'ski' or item.kind == 'snowboard' %}Длина{% else %}Размер{% endif %}</th>
                     <td>{{ item.size|default:"—" }}</td>
@@ -61,6 +65,26 @@
                     <th>Ширина</th>
                     <td>{{ item.width|default:"—" }}</td>
                 </tr>
+                {% endif %}
+                {% else %}
+                {% if cat_config.size %}
+                <tr>
+                    <th>Размер</th>
+                    <td>{{ item.size|default:"—" }}</td>
+                </tr>
+                {% endif %}
+                {% if cat_config.length %}
+                <tr>
+                    <th>Длина (см)</th>
+                    <td>{{ item.length|default:"—" }}</td>
+                </tr>
+                {% endif %}
+                {% if cat_config.width %}
+                <tr>
+                    <th>Ширина</th>
+                    <td>{{ item.width|default:"—" }}</td>
+                </tr>
+                {% endif %}
                 {% endif %}
 
                 <tr>
@@ -93,8 +117,8 @@
 <div class="card shadow-sm mb-4">
     <div class="card-body">
         <h2 class="h5 mb-3">Фото предмета</h2>
-        {% if item.image_src %}
-            <img src="{{ item.image_src }}" alt="Фото предмета {{ item.id }}" class="img-fluid rounded border" style="max-height: 380px; object-fit: cover;">
+        {% if item.image %}
+            <img src="{{ item.image.url }}" alt="Фото предмета {{ item.id }}" class="img-fluid rounded border" style="max-height: 380px; object-fit: cover;">
         {% else %}
             <p class="text-muted mb-0">Изображение не задано.</p>
         {% endif %}

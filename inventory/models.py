@@ -1,5 +1,4 @@
-import uuid
-from urllib.parse import quote
+import uuid as _uuid_mod
 
 from django.core.exceptions import ValidationError
 from django.core.validators import RegexValidator
@@ -38,16 +37,16 @@ class InventoryItem(models.Model):
         blank=True,
         validators=[inventory_code_validator],
     )
-    qr_token = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
-    kind = models.CharField(max_length=30, choices=TYPE_CHOICES)
+    qr_token = models.UUIDField(default=_uuid_mod.uuid4, unique=True, editable=False)
+    kind = models.CharField(max_length=30)
     brand = models.CharField(max_length=100, blank=True)
     model = models.CharField(max_length=100)
     size = models.CharField(max_length=50, blank=True)
+    length = models.IntegerField(null=True, blank=True)
     width = models.CharField(max_length=50, null=True, blank=True)
     image = models.ImageField(upload_to='inventory/', null=True, blank=True)
-    image_url = models.CharField(max_length=500, blank=True, default='')
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='available')
-    price_day = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    price_day = models.IntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
 
     def _build_inventory_code(self):
@@ -57,23 +56,8 @@ class InventoryItem(models.Model):
             raise ValidationError('Inventory code space exhausted for 6-digit format.')
         return f'{self.pk:06d}'
 
-    def _build_default_image_url(self):
-        title = f'{self.get_kind_display()} {self.brand} {self.model}'.strip()
-        if not title:
-            title = self.get_kind_display() or 'Инвентарь'
-        return f'https://placehold.co/900x600?text={quote(title)}'
-
-    @property
-    def image_src(self):
-        if self.image:
-            return self.image.url
-        return self.image_url
-
     def save(self, *args, **kwargs):
         is_creating = self._state.adding
-
-        if not self.image_url:
-            self.image_url = self._build_default_image_url()
 
         if is_creating:
             super().save(*args, **kwargs)
@@ -90,5 +74,56 @@ class InventoryItem(models.Model):
 
         super().save(*args, **kwargs)
 
+    def get_kind_display(self):
+        for code, label in self.TYPE_CHOICES:
+            if code == self.kind:
+                return label
+        try:
+            return InventoryCategory.objects.get(code=self.kind).label
+        except Exception:
+            return self.kind
+
     def __str__(self):
         return f"{self.get_kind_display()} {self.brand} {self.model} ({self.size})"
+
+
+class CategoryCover(models.Model):
+    kind = models.CharField(max_length=30, unique=True, choices=InventoryItem.TYPE_CHOICES)
+    image = models.ImageField(upload_to='category_covers/')
+
+    def __str__(self):
+        return f"Cover: {self.kind}"
+
+
+class InventoryCategory(models.Model):
+    code = models.CharField(max_length=50, unique=True, editable=False, blank=True)
+    label = models.CharField(max_length=100)
+    image = models.ImageField(upload_to='category_covers/', null=True, blank=True)
+
+    field_brand = models.BooleanField(default=True)
+    field_model = models.BooleanField(default=True)
+    field_size = models.BooleanField(default=True)
+    field_length = models.BooleanField(default=False)
+    field_width = models.BooleanField(default=False)
+
+    def save(self, *args, **kwargs):
+        if self._state.adding and not self.code:
+            self.code = _uuid_mod.uuid4().hex
+            super().save(*args, **kwargs)
+            final_code = f'cat_{self.pk}'
+            self.code = final_code
+            type(self).objects.filter(pk=self.pk).update(code=final_code)
+            return
+        super().save(*args, **kwargs)
+
+    def field_config(self):
+        return {
+            'brand': self.field_brand,
+            'model': self.field_model,
+            'size': self.field_size,
+            'length': self.field_length,
+            'width': self.field_width,
+        }
+
+    def __str__(self):
+        return self.label

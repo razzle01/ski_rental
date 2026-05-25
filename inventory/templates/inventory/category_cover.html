@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+
+{% block title %}Обложка — {{ kind_label }}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-5">
+        <div class="d-flex align-items-center gap-2 mb-3">
+            <a href="{% url 'inventory_list' %}" class="btn btn-outline-secondary btn-sm">← Назад</a>
+            <h1 class="h2 mb-0">Обложка: {{ kind_label }}</h1>
+        </div>
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <form method="post" enctype="multipart/form-data">
+                    {% csrf_token %}
+                    <div class="mb-3">
+                        <label class="form-label">Изображение</label>
+                        <input type="file" name="image" accept="image/*" class="form-control" required>
+                    </div>
+                    <div class="d-flex gap-2">
+                        <button type="submit" class="btn btn-success">Сохранить</button>
+                        <a href="{% url 'inventory_list' %}" class="btn btn-secondary">Отмена</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

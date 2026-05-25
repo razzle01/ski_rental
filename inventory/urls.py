@@ -1,9 +1,12 @@
 from django.urls import path
 
 from .views import (
+    inventory_category_cover,
+    inventory_category_create,
     inventory_create,
     inventory_detail,
     inventory_edit,
+    inventory_kind_list,
     inventory_list,
     inventory_scan_lookup,
     inventory_to_available,
@@ -13,6 +16,9 @@ from .views import (
 
 urlpatterns = [
     path('', inventory_list, name='inventory_list'),
+    path('kind/<str:kind>/', inventory_kind_list, name='inventory_kind_list'),
+    path('cover/<str:kind>/', inventory_category_cover, name='inventory_category_cover'),
+    path('category/new/', inventory_category_create, name='inventory_category_create'),
     path('new/', inventory_create, name='inventory_create'),
     path('scan/<uuid:token>/', inventory_scan_lookup, name='inventory_scan_lookup'),
     path('<int:pk>/edit/', inventory_edit, name='inventory_edit'),
