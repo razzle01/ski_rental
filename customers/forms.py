@@ -38,24 +38,12 @@ class CustomerForm(forms.ModelForm):
         widget=forms.Select(attrs={'class': 'form-select phone-code-select'}),
     )
 
-    height_cm = forms.IntegerField(
-        label='Рост (см)',
-        required=False,
-        min_value=100,
-        max_value=250,
-        widget=forms.NumberInput(attrs={'class': 'form-control', 'min': '100', 'max': '250', 'placeholder': '170'}),
-    )
-    shoe_size = forms.IntegerField(
-        label='Размер ноги (EU)',
-        required=False,
-        min_value=30,
-        max_value=50,
-        widget=forms.NumberInput(attrs={'class': 'form-control', 'min': '30', 'max': '50', 'placeholder': '42'}),
-    )
-
     class Meta:
         model = Customer
-        fields = ['name', 'phone', 'additional_info', 'height_cm', 'shoe_size']
+        fields = ['name', 'phone', 'additional_info']
+        labels = {
+            'name': 'Имя',
+        }
         widgets = {
             'name': forms.TextInput(attrs={'class': 'form-control'}),
             'phone': forms.TextInput(attrs={'class': 'form-control'}),
