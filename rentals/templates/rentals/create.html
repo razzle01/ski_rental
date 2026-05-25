@@ -141,13 +141,16 @@
                                         <div id="inventory-group-{{ forloop.counter }}" class="p-2 d-none">
                                             <div class="d-flex flex-column gap-2">
                                                 {% for item in group.items %}
-                                                    <label class="form-check mb-0 d-flex align-items-center gap-2">
-                                                        <input class="form-check-input flex-shrink-0" type="checkbox" name="items" value="{{ item.id }}" {% if item.checked %}checked{% endif %}>
-                                                        {% if item.image_url %}
-                                                            <img src="{{ item.image_url }}" alt="" loading="lazy" style="height:40px;width:56px;object-fit:cover;border-radius:4px;flex-shrink:0;">
-                                                        {% endif %}
-                                                        <span class="form-check-label">{{ item.label }}</span>
-                                                    </label>
+                                                    <div class="d-flex align-items-center gap-2">
+                                                        <label class="form-check mb-0 d-flex align-items-center gap-2 flex-grow-1">
+                                                            <input class="form-check-input flex-shrink-0" type="checkbox" name="items" value="{{ item.id }}" {% if item.checked %}checked{% endif %}>
+                                                            {% if item.image_url %}
+                                                                <img src="{{ item.image_url }}" alt="" loading="lazy" style="height:40px;width:56px;object-fit:cover;border-radius:4px;flex-shrink:0;">
+                                                            {% endif %}
+                                                            <span class="form-check-label">{{ item.label }}</span>
+                                                        </label>
+                                                        <a href="{% url 'inventory_detail' item.id %}" target="_blank" class="btn btn-sm btn-outline-primary flex-shrink-0">Открыть</a>
+                                                    </div>
                                                 {% endfor %}
                                             </div>
                                         </div>
@@ -471,6 +474,11 @@
 
             checkbox.checked = true;
             checkbox.dispatchEvent(new Event('change', { bubbles: true }));
+            const groupContent = checkbox.closest('[id^="inventory-group-"]');
+            if (groupContent && groupContent.classList.contains('d-none')) {
+                const btn = formNode.querySelector(`[data-target-id="${groupContent.id}"]`);
+                if (btn) btn.click();
+            }
             highlightInventoryItem(checkbox);
             showFeedback(`Предмет ${payload.item.inventory_code} выбран.`, 'success');
             qrInput.value = '';
@@ -753,17 +761,23 @@
         });
     };
 
+    const inventoryDetailUrl = (id) => `/inventory/${id}/`;
+
     const makeItemRow = (item) => {
         const img = item.image_url
             ? `<img src="${item.image_url}" alt="" style="height:40px;width:56px;object-fit:cover;border-radius:3px;flex-shrink:0;">`
             : `<div style="height:40px;width:56px;flex-shrink:0;"></div>`;
+        const groupCb = getGroupCheckbox(item.id);
+        const isChecked = groupCb ? groupCb.checked : false;
         return `
             <div class="d-flex align-items-center gap-2 py-1 border-bottom">
+                <input class="form-check-input flex-shrink-0 rec-item-cb" type="checkbox" data-item-id="${item.id}" ${isChecked ? 'checked' : ''}>
                 ${img}
                 <div class="flex-grow-1 small lh-sm">
                     <div class="fw-semibold">${item.brand} ${item.model}</div>
                     <div class="text-muted">${item.size} · ${item.price_day} ₽/сут</div>
                 </div>
+                <a href="${inventoryDetailUrl(item.id)}" target="_blank" class="btn btn-sm btn-outline-primary flex-shrink-0">Открыть</a>
             </div>`;
     };
 
@@ -799,11 +813,11 @@
             col.innerHTML = `
                 <div class="card rec-card border${isChecked ? ' selected' : ''}">
                     <div class="card-body p-2">
-                        <div class="d-flex justify-content-between align-items-center mb-1">
+                        <div class="rec-card-header d-flex justify-content-between align-items-center mb-1 pb-1 border-bottom">
                             <span class="fw-semibold small text-primary">${label}</span>
                             <div class="form-check mb-0">
                                 <input class="form-check-input rec-set-cb" type="checkbox" ${isChecked ? 'checked' : ''}>
-                                <label class="form-check-label small">Выбрать комплект</label>
+                                <label class="form-check-label small">Все</label>
                             </div>
                         </div>
                         <div class="set-items">${items.map(makeItemRow).join('')}</div>
@@ -811,22 +825,51 @@
                 </div>`;
 
             const card = col.querySelector('.rec-card');
-            const cb = col.querySelector('.rec-set-cb');
+            const setCb = col.querySelector('.rec-set-cb');
 
-            cb.addEventListener('change', () => syncSetCard(card, itemIds, cb.checked));
+            // Individual item checkboxes → sync to group list + update set-level checkbox
+            col.querySelectorAll('.rec-item-cb').forEach(itemCb => {
+                const itemId = itemCb.dataset.itemId;
+                const groupCb = getGroupCheckbox(itemId);
 
-            card.addEventListener('click', (e) => {
-                if (e.target === cb || e.target.tagName === 'LABEL') return;
-                cb.checked = !cb.checked;
-                cb.dispatchEvent(new Event('change'));
+                itemCb.addEventListener('change', () => {
+                    if (groupCb) {
+                        groupCb.checked = itemCb.checked;
+                        groupCb.dispatchEvent(new Event('change', { bubbles: true }));
+                        if (itemCb.checked) openGroupOf(groupCb);
+                    }
+                    const nowAll = allGroupChecked(itemIds);
+                    setCb.checked = nowAll;
+                    card.classList.toggle('selected', nowAll);
+                });
             });
 
+            // Set-level checkbox → sync all items
+            setCb.addEventListener('change', () => {
+                syncSetCard(card, itemIds, setCb.checked);
+                col.querySelectorAll('.rec-item-cb').forEach(itemCb => {
+                    const groupCb = getGroupCheckbox(itemCb.dataset.itemId);
+                    itemCb.checked = groupCb ? groupCb.checked : setCb.checked;
+                });
+            });
+
+            // Card header click (not on checkbox/label) toggles whole set
+            const cardHeader = col.querySelector('.rec-card-header');
+            cardHeader.addEventListener('click', (e) => {
+                if (e.target === setCb || e.target.closest('label')) return;
+                setCb.checked = !setCb.checked;
+                setCb.dispatchEvent(new Event('change'));
+            });
+
+            // Group list checkboxes → update individual rec checkboxes + set-level checkbox
             itemIds.forEach(id => {
                 const groupCb = getGroupCheckbox(id);
                 if (!groupCb) return;
                 groupCb.addEventListener('change', () => {
+                    const itemCb = col.querySelector(`.rec-item-cb[data-item-id="${id}"]`);
+                    if (itemCb) itemCb.checked = groupCb.checked;
                     const nowAll = allGroupChecked(itemIds);
-                    cb.checked = nowAll;
+                    setCb.checked = nowAll;
                     card.classList.toggle('selected', nowAll);
                 });
             });
