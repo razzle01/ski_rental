@@ -134,10 +134,6 @@ MINIO_STORAGE_ENABLED = os.environ.get('MINIO_STORAGE_ENABLED', 'False').lower()
 
 if MINIO_STORAGE_ENABLED:
     MINIO_BUCKET_NAME = os.environ['MINIO_BUCKET_NAME']
-    MINIO_PUBLIC_ENDPOINT_URL = os.environ.get(
-        'MINIO_PUBLIC_ENDPOINT_URL',
-        os.environ['MINIO_ENDPOINT_URL'],
-    ).rstrip('/')
 
     AWS_ACCESS_KEY_ID = os.environ['MINIO_ACCESS_KEY']
     AWS_SECRET_ACCESS_KEY = os.environ['MINIO_SECRET_KEY']
@@ -151,19 +147,13 @@ if MINIO_STORAGE_ENABLED:
     AWS_QUERYSTRING_AUTH = False
     AWS_LOCATION = 'media'
 
-    if '://' in MINIO_PUBLIC_ENDPOINT_URL:
-        public_scheme, public_host = MINIO_PUBLIC_ENDPOINT_URL.split('://', 1)
-    else:
-        public_scheme = 'http'
-        public_host = MINIO_PUBLIC_ENDPOINT_URL
-
-    AWS_S3_URL_PROTOCOL = f'{public_scheme}:'
-    AWS_S3_CUSTOM_DOMAIN = f'{public_host}/{MINIO_BUCKET_NAME}'
-    MEDIA_URL = f'{AWS_S3_URL_PROTOCOL}//{AWS_S3_CUSTOM_DOMAIN}/{AWS_LOCATION}/'
+    # Images are served through Nginx /s3-media/ → minio:9000
+    # so MEDIA_URL is a root-relative path — works on any network
+    MEDIA_URL = f'/s3-media/{MINIO_BUCKET_NAME}/media/'
 
     STORAGES = {
         'default': {
-            'BACKEND': 'storages.backends.s3.S3Storage',
+            'BACKEND': 'config.storage.RelativeUrlS3Storage',
         },
         'staticfiles': {
             'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage',
