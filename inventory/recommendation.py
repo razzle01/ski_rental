@@ -4,7 +4,7 @@ Equipment recommendation rules.
 Sizes in inventory:
   - ski / snowboard: item.size = length in cm, e.g. "165", "152"
                      item.width = waist width in mm, e.g. "70", "265"
-  - boots / snowboard_boots: item.size = "RU 44", "RU 40.5" or plain "43"
+  - boots / snowboard_boots: item.size = "44", "40.5", "43"
   - poles: item.size = length in cm, e.g. "120"
 
 Riding style width thresholds:
@@ -74,12 +74,9 @@ def _parse_width(width_str):
 
 
 def _parse_boot_size(size_str):
-    """Handle 'RU 44', 'RU 40.5', '43', '43.5'."""
-    s = (size_str or '').strip()
-    parts = s.split()
-    token = parts[-1] if parts else s
+    """Handle '44', '40.5', '43.5'."""
     try:
-        return float(token)
+        return float((size_str or '').strip())
     except ValueError:
         return None
 
@@ -198,7 +195,7 @@ def _item_detail(item):
         'model': item.model,
         'size': item.size,
         'price_day': str(item.price_day),
-        'image_url': item.image_src,
+        'image_url': item.image.url if item.image else '',
     }
 
 

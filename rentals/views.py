@@ -83,7 +83,7 @@ def _build_inventory_groups(form):
                 'id': item.id,
                 'label': f'{item.get_kind_display()} {item.brand} {item.model} {item.size}'.strip(),
                 'checked': str(item.id) in selected_values,
-                'image_url': item.image_src,
+                'image_url': item.image.url if item.image else '',
             }
         )
 

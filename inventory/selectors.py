@@ -1,8 +1,6 @@
-from decimal import Decimal, InvalidOperation
-
 from django.db.models import Q
 
-from .models import InventoryItem
+from .models import InventoryCategory, InventoryItem
 
 
 def _matches_query(item, query):
@@ -21,21 +19,23 @@ def get_filtered_inventory(params):
     queryset = InventoryItem.objects.all()
 
     kind = (params.get('kind') or '').strip()
-    if kind in {code for code, _label in InventoryItem.TYPE_CHOICES}:
+    valid_kinds = {code for code, _label in InventoryItem.TYPE_CHOICES}
+    valid_kinds |= set(InventoryCategory.objects.values_list('code', flat=True))
+    if kind in valid_kinds:
         queryset = queryset.filter(kind=kind)
 
     price_min = (params.get('price_min') or '').strip()
     if price_min:
         try:
-            queryset = queryset.filter(price_day__gte=Decimal(price_min))
-        except (TypeError, ValueError, InvalidOperation):
+            queryset = queryset.filter(price_day__gte=int(price_min))
+        except (TypeError, ValueError):
             pass
 
     price_max = (params.get('price_max') or '').strip()
     if price_max:
         try:
-            queryset = queryset.filter(price_day__lte=Decimal(price_max))
-        except (TypeError, ValueError, InvalidOperation):
+            queryset = queryset.filter(price_day__lte=int(price_max))
+        except (TypeError, ValueError):
             pass
 
     status = (params.get('status') or '').strip()
