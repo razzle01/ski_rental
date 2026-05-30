@@ -58,14 +58,18 @@ def create_staff_user(actor, *, username, first_name, last_name, password, role)
     return user
 
 
-def update_staff_user(actor, *, target_user_id, first_name, last_name, role):
+def update_staff_user(actor, *, target_user_id, username, first_name, last_name, role):
     target_user = _get_target_user_or_raise(target_user_id)
     _ensure_actor_can_manage_target(actor, target_user)
     _ensure_actor_can_assign_role(actor, role)
 
+    if User.objects.filter(username=username).exclude(pk=target_user.pk).exists():
+        raise ValidationError({'username': 'Пользователь с таким логином уже существует.'})
+
+    target_user.username = username
     target_user.first_name = first_name
     target_user.last_name = last_name
-    target_user.save(update_fields=['first_name', 'last_name'])
+    target_user.save(update_fields=['username', 'first_name', 'last_name'])
     _set_business_role(target_user, role)
     return target_user
 

@@ -54,6 +54,7 @@ class StaffCreateForm(forms.Form):
 
 
 class StaffEditForm(forms.Form):
+    username = forms.CharField(max_length=150, label='Логин', widget=forms.TextInput(attrs={'class': 'form-control'}))
     first_name = forms.CharField(max_length=150, required=False, label='Имя', widget=forms.TextInput(attrs={'class': 'form-control'}))
     last_name = forms.CharField(max_length=150, required=False, label='Фамилия', widget=forms.TextInput(attrs={'class': 'form-control'}))
     role = forms.ChoiceField(label='Роль', widget=forms.Select(attrs={'class': 'form-select'}))
@@ -67,11 +68,18 @@ class StaffEditForm(forms.Form):
         if not self.is_bound:
             self.initial.update(
                 {
+                    'username': target_user.username,
                     'first_name': target_user.first_name,
                     'last_name': target_user.last_name,
                     'role': get_business_role(target_user),
                 }
             )
+
+    def clean_username(self):
+        username = self.cleaned_data['username']
+        if User.objects.filter(username=username).exclude(pk=self.target_user.pk).exists():
+            raise forms.ValidationError('Пользователь с таким логином уже существует.')
+        return username
 
     def clean_role(self):
         role = self.cleaned_data['role']

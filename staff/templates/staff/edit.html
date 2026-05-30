@@ -10,7 +10,6 @@
 
 <div class="card shadow-sm">
     <div class="card-body">
-        <p><strong>Логин:</strong> {{ target_user.username }}</p>
         <form method="post" novalidate>
             {% csrf_token %}
             {% if form.non_field_errors %}
@@ -21,6 +20,13 @@
                 </div>
             {% endif %}
 
+            <div class="mb-3">
+                <label class="form-label">{{ form.username.label }}</label>
+                {{ form.username }}
+                {% for error in form.username.errors %}
+                    <div class="text-danger small">{{ error }}</div>
+                {% endfor %}
+            </div>
             <div class="row">
                 <div class="col-md-6 mb-3">
                     <label class="form-label">{{ form.first_name.label }}</label>

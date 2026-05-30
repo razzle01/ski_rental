@@ -80,6 +80,7 @@ def staff_edit(request, user_id):
                 update_staff_user(
                     request.user,
                     target_user_id=target_user.id,
+                    username=form.cleaned_data['username'],
                     first_name=form.cleaned_data['first_name'],
                     last_name=form.cleaned_data['last_name'],
                     role=form.cleaned_data['role'],
