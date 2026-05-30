@@ -22,7 +22,7 @@ BASE_PERIOD = timedelta(hours=24)
 GRACE_PERIOD = timedelta(hours=1)
 FIRST_DAY_LIMIT = BASE_PERIOD + GRACE_PERIOD
 REGULAR_EXTENSION = timedelta(hours=24)
-START_AT_TOLERANCE = timedelta(minutes=1)
+START_AT_TOLERANCE = timedelta(minutes=5)
 ZERO_DECIMAL = Decimal('0.00')
 CUSTOMER_SYNC_FIELDS = ('name', 'additional_info')
 CUSTOMER_RIDER_FIELDS = ('height_cm', 'shoe_size')
@@ -210,10 +210,9 @@ def validate_working_time(dt):
 def validate_rental_start(start_at):
     local_start = _to_local(start_at)
     validate_working_time(local_start)
-    # Временно отключено для ручного тестирования:
-    # now = _to_local(timezone.now())
-    # if abs(local_start - now) > START_AT_TOLERANCE:
-    #     raise ValidationError('Время начала аренды должно быть в пределах 1 минуты от текущего времени.')
+    now = _to_local(timezone.now())
+    if abs(local_start - now) > START_AT_TOLERANCE:
+        raise ValidationError('Время начала аренды должно быть в пределах 5 минут от текущего времени.')
 
 
 def calculate_charge_breakdown(start_at, end_at):

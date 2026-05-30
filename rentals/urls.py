@@ -3,7 +3,6 @@ from .views import (
     rental_adjust_price,
     rental_cancel,
     rental_close,
-    rental_close_debug,
     rental_create,
     rental_customer_lookup,
     rental_detail,
@@ -26,7 +25,6 @@ urlpatterns = [
     path('<int:pk>/adjust-price/', rental_adjust_price, name='rental_adjust_price'),
     path('<int:pk>/cancel/', rental_cancel, name='rental_cancel'),
     path('<int:pk>/close/', rental_close, name='rental_close'),
-    path('<int:pk>/close-debug/', rental_close_debug, name='rental_close_debug'),
     path('<int:pk>/items/<int:item_id>/remove/', rental_item_remove, name='rental_item_remove'),
     path('<int:pk>/items/<int:item_id>/service/', rental_item_service, name='rental_item_service'),
 ]

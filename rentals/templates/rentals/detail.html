@@ -15,7 +15,7 @@
 
 {% if messages %}
     {% for message in messages %}
-        <div class="alert alert-danger">{{ message }}</div>
+        <div class="alert alert-{% if message.tags == 'success' %}success{% else %}danger{% endif %}">{{ message }}</div>
     {% endfor %}
 {% endif %}
 
@@ -81,20 +81,6 @@
                 <button type="submit" class="btn btn-danger">Закрыть аренду</button>
             </form>
 
-            {% if debug %}
-                <div class="card shadow-sm mt-3">
-                    <div class="card-body">
-                        <h3 class="h6 mb-3">Тестовое закрытие (DEBUG)</h3>
-                        <form method="post" action="{% url 'rental_close_debug' rental.id %}">
-                            {% csrf_token %}
-                            <div class="mb-3">
-                                <input type="datetime-local" name="end_at" class="form-control" required>
-                            </div>
-                            <button type="submit" class="btn btn-outline-danger">Закрыть (тест)</button>
-                        </form>
-                    </div>
-                </div>
-            {% endif %}
         {% endif %}
 
         {% if rental.status == 'open' %}

@@ -268,18 +268,57 @@ def rental_edit(request, pk):
         return redirect('rental_detail', pk=pk)
 
     if request.method == 'POST':
+        # Capture original values before ModelForm._post_clean overwrites the instance.
+        original_deposit = rental.deposit_type
+        original_start = rental.start_at
+
         form = RentalEditForm(request.POST, instance=rental)
-        if form.is_valid():
-            try:
-                update_open_rental(
-                    rental,
-                    deposit_type=form.cleaned_data['deposit_type'],
-                    start_at=form.cleaned_data['start_at'],
+        # Run full validation but tolerate errors on fields the user did not touch.
+        form.full_clean()
+
+        # changed_data is computed against initial values rendered by the widget,
+        # so it reflects what the user actually edited in the form.
+        touched = set(form.changed_data)
+
+        # Drop validation errors for fields the user did not touch — they
+        # carry whatever was pre-filled and we keep the existing value as-is.
+        for field_name in ('deposit_type', 'start_at'):
+            if field_name not in touched and field_name in form.errors:
+                del form.errors[field_name]
+
+        if not form.errors:
+            new_deposit = original_deposit
+            new_start = original_start
+
+            if 'deposit_type' in touched:
+                new_deposit = form.cleaned_data['deposit_type']
+
+            if 'start_at' in touched:
+                submitted_start = form.cleaned_data['start_at']
+                # If the change is only in sub-minute precision (widget round-trip),
+                # keep the original value to avoid spurious microsecond resets.
+                current_minute = timezone.localtime(original_start).replace(
+                    second=0, microsecond=0
                 )
-            except ValidationError as exc:
-                form.add_error(None, exc.message)
+                submitted_minute = timezone.localtime(submitted_start).replace(
+                    second=0, microsecond=0
+                )
+                if current_minute != submitted_minute:
+                    new_start = submitted_start
+
+            if new_deposit != original_deposit or new_start != original_start:
+                try:
+                    update_open_rental(
+                        rental,
+                        deposit_type=new_deposit,
+                        start_at=new_start,
+                    )
+                except ValidationError as exc:
+                    form.add_error(None, exc.message)
+                else:
+                    messages.success(request, 'Аренда обновлена.')
+                    return redirect('rental_detail', pk=pk)
             else:
-                messages.success(request, 'Аренда обновлена.')
                 return redirect('rental_detail', pk=pk)
     else:
         form = RentalEditForm(instance=rental)
@@ -357,31 +396,6 @@ def rental_close(request, pk):
 def rental_item_service(request, pk, item_id):
     try:
         mark_item_service(pk, item_id)
-    except ValidationError as exc:
-        messages.error(request, exc.message)
-
-    return redirect('rental_detail', pk=pk)
-
-
-@require_POST
-def rental_close_debug(request, pk):
-    if not settings.DEBUG:
-        raise Http404()
-
-    rental = get_object_or_404(Rental, pk=pk)
-    raw_end_at = request.POST.get('end_at', '')
-
-    try:
-        end_at = datetime.fromisoformat(raw_end_at)
-    except ValueError:
-        messages.error(request, 'Некорректный формат времени.')
-        return redirect('rental_detail', pk=pk)
-
-    if timezone.is_naive(end_at):
-        end_at = timezone.make_aware(end_at, timezone.get_current_timezone())
-
-    try:
-        close_rental(rental, end_at_override=end_at)
     except ValidationError as exc:
         messages.error(request, exc.message)
 
