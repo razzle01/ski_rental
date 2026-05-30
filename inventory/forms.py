@@ -4,13 +4,13 @@ from .models import InventoryCategory, InventoryItem
 
 
 def _all_kind_choices():
-    custom = list(InventoryCategory.objects.values_list('code', 'label'))
-    return [('', '— выберите тип —'), *InventoryItem.TYPE_CHOICES, *custom]
+    return [('', '— выберите категорию —'),
+            *InventoryCategory.objects.values_list('code', 'label')]
 
 
 class InventoryBaseForm(forms.ModelForm):
     kind = forms.ChoiceField(
-        label='Тип',
+        label='Категория',
         choices=[],
         required=True,
         widget=forms.Select(attrs={'class': 'form-select'}),
@@ -63,8 +63,6 @@ class InventoryBaseForm(forms.ModelForm):
         },
     )
 
-    _WIDTH_KINDS = {'ski', 'snowboard'}
-
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['kind'].choices = _all_kind_choices()
@@ -76,53 +74,35 @@ class InventoryBaseForm(forms.ModelForm):
         if not kind:
             return cleaned
 
-        builtin_kinds = {code for code, _ in InventoryItem.TYPE_CHOICES}
+        try:
+            cat = InventoryCategory.objects.get(code=kind)
+        except InventoryCategory.DoesNotExist:
+            cat = None
 
-        if kind in builtin_kinds:
-            if not cleaned.get('brand'):
+        if cat:
+            if cat.field_brand and not cleaned.get('brand'):
                 self.add_error('brand', 'Введите бренд.')
-            if not cleaned.get('model'):
+            if cat.field_model and not cleaned.get('model'):
                 self.add_error('model', 'Введите модель.')
-            if not cleaned.get('size'):
+            if cat.field_size and not cleaned.get('size'):
                 self.add_error('size', 'Введите размер.')
-            cleaned['length'] = None
+            length = cleaned.get('length')
+            if cat.field_length:
+                if length is None:
+                    self.add_error('length', 'Введите длину.')
+                cleaned['length'] = length
+            else:
+                cleaned['length'] = None
             width = cleaned.get('width') or None
-            if kind in self._WIDTH_KINDS:
+            if cat.field_width:
                 if not width:
                     self.add_error('width', 'Введите ширину.')
                 cleaned['width'] = width
             else:
                 cleaned['width'] = None
         else:
-            try:
-                cat = InventoryCategory.objects.get(code=kind)
-            except InventoryCategory.DoesNotExist:
-                cat = None
-
-            if cat:
-                if cat.field_brand and not cleaned.get('brand'):
-                    self.add_error('brand', 'Введите бренд.')
-                if cat.field_model and not cleaned.get('model'):
-                    self.add_error('model', 'Введите модель.')
-                if cat.field_size and not cleaned.get('size'):
-                    self.add_error('size', 'Введите размер.')
-                length = cleaned.get('length')
-                if cat.field_length:
-                    if length is None:
-                        self.add_error('length', 'Введите длину.')
-                    cleaned['length'] = length
-                else:
-                    cleaned['length'] = None
-                width = cleaned.get('width') or None
-                if cat.field_width:
-                    if not width:
-                        self.add_error('width', 'Введите ширину.')
-                    cleaned['width'] = width
-                else:
-                    cleaned['width'] = None
-            else:
-                cleaned['length'] = None
-                cleaned['width'] = None
+            cleaned['length'] = None
+            cleaned['width'] = None
 
         return cleaned
 
@@ -143,6 +123,19 @@ class InventoryCreateForm(InventoryBaseForm):
 
 class InventoryEditForm(InventoryBaseForm):
     pass
+
+
+class CategoryCoverEditForm(forms.Form):
+    label = forms.CharField(
+        label='Название',
+        required=False,
+        widget=forms.TextInput(attrs={'class': 'form-control'}),
+    )
+    image = forms.ImageField(
+        label='Изображение',
+        required=False,
+        widget=forms.ClearableFileInput(attrs={'class': 'form-control'}),
+    )
 
 
 class InventoryCategoryForm(forms.ModelForm):

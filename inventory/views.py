@@ -3,7 +3,6 @@ import json
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
-from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
@@ -12,7 +11,7 @@ from config.filter_session import restore_filters
 from rentals.models import RentalItem
 
 from .forms import InventoryCategoryForm, InventoryCreateForm, InventoryEditForm
-from .models import CategoryCover, InventoryCategory, InventoryItem
+from .models import InventoryCategory, InventoryItem
 from .selectors import get_filtered_inventory
 from .services import change_item_status, get_inventory_qr_data_uri, write_off_item
 
@@ -28,35 +27,11 @@ def _get_category_configs_json():
 
 
 def _get_cat_config(kind):
-    builtin_kinds = {code for code, _ in InventoryItem.TYPE_CHOICES}
-    if kind in builtin_kinds:
-        return None
     try:
         return InventoryCategory.objects.get(code=kind).field_config()
     except InventoryCategory.DoesNotExist:
         return None
 
-_KIND_ICONS = {
-    'ski': '🎿',
-    'boots': '👢',
-    'poles': '🏒',
-    'helmet': '⛑️',
-    'goggles': '🥽',
-    'snowboard': '🏂',
-    'snowboard_boots': '👟',
-}
-
-_KIND_LABELS_PLURAL = {
-    'ski': 'Лыжи',
-    'boots': 'Ботинки',
-    'poles': 'Палки',
-    'helmet': 'Шлемы',
-    'goggles': 'Маски',
-    'snowboard': 'Сноуборды',
-    'snowboard_boots': 'Ботинки сноубордические',
-}
-
-_WIDTH_KINDS = {'ski', 'snowboard'}
 _STATUS_LABELS = {
     'available': 'Доступно',
     'rented': 'В аренде',
@@ -65,9 +40,7 @@ _STATUS_LABELS = {
 }
 
 
-def _kind_image_url(code, covers):
-    if code in covers:
-        return covers[code]
+def _kind_image_url(code):
     sample = (
         InventoryItem.objects
         .filter(kind=code, image__isnull=False)
@@ -78,24 +51,11 @@ def _kind_image_url(code, covers):
 
 
 def inventory_list(request):
-    covers = {c.kind: c.image.url for c in CategoryCover.objects.all() if c.image}
     kinds_data = []
-
-    for code, label in InventoryItem.TYPE_CHOICES:
-        total = InventoryItem.objects.filter(kind=code).count()
-        available = InventoryItem.objects.filter(kind=code, status='available').count()
-        kinds_data.append({
-            'code': code,
-            'label': _KIND_LABELS_PLURAL.get(code, label),
-            'total': total,
-            'available': available,
-            'image_url': _kind_image_url(code, covers),
-        })
-
     for cat in InventoryCategory.objects.all():
         total = InventoryItem.objects.filter(kind=cat.code).count()
         available = InventoryItem.objects.filter(kind=cat.code, status='available').count()
-        image_url = cat.image.url if cat.image else _kind_image_url(cat.code, {})
+        image_url = cat.image.url if cat.image else _kind_image_url(cat.code)
         kinds_data.append({
             'code': cat.code,
             'label': cat.label,
@@ -103,49 +63,42 @@ def inventory_list(request):
             'available': available,
             'image_url': image_url,
         })
-
     return render(request, 'inventory/categories.html', {'kinds': kinds_data})
 
 
 def inventory_category_cover(request, kind):
-    builtin_kinds = dict(InventoryItem.TYPE_CHOICES)
-    custom_cats = {c.code: c for c in InventoryCategory.objects.all()}
-
-    if kind not in builtin_kinds and kind not in custom_cats:
-        raise Http404
-
-    if kind in builtin_kinds:
-        kind_label = builtin_kinds[kind]
-        if request.method == 'POST' and request.FILES.get('image'):
-            cover, _ = CategoryCover.objects.get_or_create(kind=kind)
-            cover.image = request.FILES['image']
-            cover.save()
-            return redirect('inventory_list')
-    else:
-        cat = custom_cats[kind]
-        kind_label = cat.label
-        if request.method == 'POST' and request.FILES.get('image'):
-            cat.image = request.FILES['image']
-            cat.save()
-            return redirect('inventory_list')
-
+    cat = get_object_or_404(InventoryCategory, code=kind)
+    if request.method == 'POST' and request.FILES.get('image'):
+        cat.image = request.FILES['image']
+        cat.save()
+        return redirect('inventory_list')
     return render(request, 'inventory/category_cover.html', {
         'kind': kind,
-        'kind_label': kind_label,
+        'kind_label': cat.label,
+    })
+
+
+def inventory_category_edit(request, kind):
+    cat = get_object_or_404(InventoryCategory, code=kind)
+    if request.method == 'POST':
+        form = InventoryCategoryForm(request.POST, request.FILES, instance=cat)
+        if form.is_valid():
+            form.save()
+            return redirect('inventory_list')
+    else:
+        form = InventoryCategoryForm(instance=cat)
+    return render(request, 'inventory/category_edit.html', {
+        'form': form,
+        'kind': kind,
+        'kind_label': cat.label,
     })
 
 
 def inventory_kind_list(request, kind):
-    builtin_kinds = dict(InventoryItem.TYPE_CHOICES)
-    custom_cats = {c.code: c.label for c in InventoryCategory.objects.all()}
-    valid_kinds = set(builtin_kinds) | set(custom_cats)
-    if kind not in valid_kinds:
-        raise Http404
+    cat = get_object_or_404(InventoryCategory, code=kind)
+    kind_label = cat.label
+    cat_config = cat.field_config()
 
-    if kind in builtin_kinds:
-        kind_label = _KIND_LABELS_PLURAL.get(kind, builtin_kinds[kind])
-    else:
-        kind_label = custom_cats[kind]
     session_key = f'filters:inventory_kind_list:{kind}'
 
     response = restore_filters(request, _KIND_FILTER_KEYS, session_key)
@@ -170,21 +123,16 @@ def inventory_kind_list(request, kind):
     url_params = request.GET.copy()
     url_params.pop('page', None)
 
-    cat_config = _get_cat_config(kind)
-    has_width = (kind in _WIDTH_KINDS) if cat_config is None else cat_config['width']
-
-    if cat_config is None:
-        col_count = 1 + 2 + (2 if has_width else 1) + 3  # img, brand+model, size[+width], price+status+actions
-    else:
-        col_count = (
-            1
-            + (1 if cat_config['brand'] else 0)
-            + (1 if cat_config['model'] else 0)
-            + (1 if cat_config['size'] else 0)
-            + (1 if cat_config.get('length') else 0)
-            + (1 if cat_config['width'] else 0)
-            + 3
-        )
+    has_width = cat_config['width']
+    col_count = (
+        1
+        + (1 if cat_config['brand'] else 0)
+        + (1 if cat_config['model'] else 0)
+        + (1 if cat_config['size'] else 0)
+        + (1 if cat_config.get('length') else 0)
+        + (1 if cat_config['width'] else 0)
+        + 3
+    )
 
     return render(request, 'inventory/kind_list.html', {
         'items': page_obj,

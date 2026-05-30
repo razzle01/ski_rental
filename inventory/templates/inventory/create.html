@@ -59,63 +59,31 @@
 
     if (!kindSelect) return;
 
-    const defaultSizeLabel = sizeLabel ? sizeLabel.textContent.trim() : 'Размер';
-    const SKI_SNOWBOARD = new Set(['ski', 'snowboard']);
-    const TEXT_KINDS    = new Set(['helmet', 'goggles']);
-    const STEP_HALF     = new Set(['boots', 'snowboard_boots']);
-
-
-    const SIZE_LABELS = {
-        ski: 'Длина (см)', snowboard: 'Длина (см)',
-        boots: 'Размер (EU)', snowboard_boots: 'Размер (EU)',
-        poles: 'Размер (см)', helmet: 'Размер', goggles: 'Размер',
-    };
-
     function show(el, visible) {
         if (el) el.style.display = visible ? '' : 'none';
-    }
-
-    function applyBuiltinSize(kind) {
-        if (!sizeInput) return;
-        sizeInput.disabled = false;
-        if (TEXT_KINDS.has(kind)) {
-            sizeInput.type = 'text';
-            sizeInput.removeAttribute('min');
-            sizeInput.removeAttribute('step');
-        } else {
-            sizeInput.type = 'number';
-            sizeInput.min  = '0';
-            sizeInput.step = STEP_HALF.has(kind) ? '0.5' : '1';
-        }
     }
 
     const update = () => {
         const kind   = kindSelect.value;
         const config = CATEGORY_CONFIGS[kind];
 
-        if (config !== undefined) {
-            // Пользовательская категория — показываем поля по конфигу
-            show(brandField,  config.brand);
-            show(modelField,  config.model);
-            show(sizeWrapper, config.size);
-            show(lengthField, config.length);
-            show(widthField,  config.width);
-
-            // Размер — простой текст
-            if (sizeLabel)  sizeLabel.textContent = 'Размер';
-            if (sizeInput)  { sizeInput.style.display = ''; sizeInput.disabled = false; sizeInput.type = 'text'; }
-        } else {
-            // Встроенный тип — стандартная логика
-            show(brandField,  true);
-            show(modelField,  true);
-            show(sizeWrapper, true);
+        if (!config) {
+            show(brandField,  false);
+            show(modelField,  false);
+            show(sizeWrapper, false);
             show(lengthField, false);
-            show(widthField,  SKI_SNOWBOARD.has(kind));
-
-            if (sizeLabel) sizeLabel.textContent = SIZE_LABELS[kind] || defaultSizeLabel;
-            if (widthInput) { widthInput.type = 'number'; widthInput.min = '0'; widthInput.step = '1'; }
-            applyBuiltinSize(kind);
+            show(widthField,  false);
+            return;
         }
+
+        show(brandField,  config.brand);
+        show(modelField,  config.model);
+        show(sizeWrapper, config.size);
+        show(lengthField, config.length);
+        show(widthField,  config.width);
+
+        if (sizeLabel) sizeLabel.textContent = 'Размер';
+        if (sizeInput) { sizeInput.style.display = ''; sizeInput.disabled = false; sizeInput.type = 'text'; }
     };
 
     kindSelect.addEventListener('change', update);

@@ -75,9 +75,6 @@ class InventoryItem(models.Model):
         super().save(*args, **kwargs)
 
     def get_kind_display(self):
-        for code, label in self.TYPE_CHOICES:
-            if code == self.kind:
-                return label
         try:
             return InventoryCategory.objects.get(code=self.kind).label
         except Exception:
@@ -89,7 +86,8 @@ class InventoryItem(models.Model):
 
 class CategoryCover(models.Model):
     kind = models.CharField(max_length=30, unique=True, choices=InventoryItem.TYPE_CHOICES)
-    image = models.ImageField(upload_to='category_covers/')
+    image = models.ImageField(upload_to='category_covers/', blank=True)
+    label = models.CharField(max_length=100, blank=True, default='')
 
     def __str__(self):
         return f"Cover: {self.kind}"

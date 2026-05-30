@@ -19,8 +19,7 @@ def get_filtered_inventory(params):
     queryset = InventoryItem.objects.all()
 
     kind = (params.get('kind') or '').strip()
-    valid_kinds = {code for code, _label in InventoryItem.TYPE_CHOICES}
-    valid_kinds |= set(InventoryCategory.objects.values_list('code', flat=True))
+    valid_kinds = set(InventoryCategory.objects.values_list('code', flat=True))
     if kind in valid_kinds:
         queryset = queryset.filter(kind=kind)
 
@@ -44,11 +43,11 @@ def get_filtered_inventory(params):
 
     query = (params.get('q') or '').strip()
     if query:
-        matching_kind_codes = [
-            code
-            for code, label in InventoryItem.TYPE_CHOICES
-            if query.casefold() in label.casefold() or query.casefold() in code.casefold()
-        ]
+        matching_kind_codes = list(
+            InventoryCategory.objects.filter(
+                Q(label__icontains=query) | Q(code__icontains=query)
+            ).values_list('code', flat=True)
+        )
         query_filter = (
             Q(kind__icontains=query)
             | Q(brand__icontains=query)

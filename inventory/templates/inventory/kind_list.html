@@ -4,11 +4,11 @@
 
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-3">
-    <div class="d-flex align-items-center gap-2">
+    <h1 class="h2 mb-0">{{ kind_label }}</h1>
+    <div class="d-flex gap-2">
+        <a href="{% url 'inventory_create' %}" class="btn btn-primary">Добавить предмет</a>
         <button type="button" onclick="history.back()" class="btn btn-secondary">Назад</button>
-        <h1 class="h2 mb-0">{{ kind_label }}</h1>
     </div>
-    <a href="{% url 'inventory_create' %}" class="btn btn-primary">Добавить предмет</a>
 </div>
 
 <form method="get" class="card shadow-sm mb-3">
@@ -51,21 +51,9 @@
                     <th></th>
                     {% if not cat_config or cat_config.brand %}<th>Бренд</th>{% endif %}
                     {% if not cat_config or cat_config.model %}<th>Модель</th>{% endif %}
-                    {% if not cat_config %}
-                        {% if has_width %}
-                            <th>Длина (см)</th>
-                        {% elif kind == 'boots' or kind == 'snowboard_boots' %}
-                            <th>Размер (EU)</th>
-                        {% elif kind == 'helmet' or kind == 'goggles' %}
-                            <th>Размер</th>
-                        {% else %}
-                            <th>Размер (см)</th>
-                        {% endif %}
-                    {% else %}
-                        {% if cat_config.size %}<th>Размер</th>{% endif %}
-                        {% if cat_config.length %}<th>Длина (см)</th>{% endif %}
-                    {% endif %}
-                    {% if has_width %}<th>Ширина (мм)</th>{% endif %}
+                    {% if not cat_config or cat_config.size %}<th>Размер</th>{% endif %}
+                    {% if cat_config.length %}<th>Длина (см)</th>{% endif %}
+                    {% if cat_config.width %}<th>Ширина (мм)</th>{% endif %}
                     <th>Цена за сутки (₽)</th>
                     <th>Статус</th>
                     <th>Действия</th>
@@ -81,12 +69,9 @@
                         </td>
                         {% if not cat_config or cat_config.brand %}<td>{{ item.brand|default:"—" }}</td>{% endif %}
                         {% if not cat_config or cat_config.model %}<td>{{ item.model }}</td>{% endif %}
-                        {% if not cat_config %}<td>{{ item.size|default:"—" }}</td>
-                        {% else %}
-                            {% if cat_config.size %}<td>{{ item.size|default:"—" }}</td>{% endif %}
-                            {% if cat_config.length %}<td>{{ item.length|default:"—" }}</td>{% endif %}
-                        {% endif %}
-                        {% if has_width %}<td>{{ item.width|default:"—" }}</td>{% endif %}
+                        {% if not cat_config or cat_config.size %}<td>{{ item.size|default:"—" }}</td>{% endif %}
+                        {% if cat_config.length %}<td>{{ item.length|default:"—" }}</td>{% endif %}
+                        {% if cat_config.width %}<td>{{ item.width|default:"—" }}</td>{% endif %}
                         <td>{{ item.price_day }}</td>
                         <td>
                             {% if item.status == 'available' %}Доступно

@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+
+{% block title %}Редактирование категории — {{ kind_label }}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-6">
+        <h1 class="h2 mb-3">Редактирование категории</h1>
+
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <form method="post" enctype="multipart/form-data">
+                    {% csrf_token %}
+
+                    {% if form.non_field_errors %}
+                        <div class="alert alert-danger">{{ form.non_field_errors }}</div>
+                    {% endif %}
+
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold" for="{{ form.label.id_for_label }}">Название</label>
+                        {{ form.label }}
+                        {% if form.label.errors %}<div class="text-danger small mt-1">{{ form.label.errors|join:", " }}</div>{% endif %}
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold" for="{{ form.image.id_for_label }}">{{ form.image.label }}</label>
+                        {{ form.image }}
+                        {% if form.image.errors %}<div class="text-danger small mt-1">{{ form.image.errors|join:", " }}</div>{% endif %}
+                    </div>
+
+                    <div class="mb-4">
+                        <div class="fw-semibold mb-2">Поля при добавлении предмета</div>
+                        <div class="border rounded p-3">
+                            <div class="form-check mb-2">
+                                {{ form.field_brand }}
+                                <label class="form-check-label" for="{{ form.field_brand.id_for_label }}">{{ form.field_brand.label }}</label>
+                            </div>
+                            <div class="form-check mb-2">
+                                {{ form.field_model }}
+                                <label class="form-check-label" for="{{ form.field_model.id_for_label }}">{{ form.field_model.label }}</label>
+                            </div>
+                            <div class="form-check mb-2">
+                                {{ form.field_size }}
+                                <label class="form-check-label" for="{{ form.field_size.id_for_label }}">{{ form.field_size.label }} <span class="text-muted small">(текст)</span></label>
+                            </div>
+                            <div class="form-check mb-2">
+                                {{ form.field_length }}
+                                <label class="form-check-label" for="{{ form.field_length.id_for_label }}">{{ form.field_length.label }} <span class="text-muted small">(число)</span></label>
+                            </div>
+                            <div class="form-check mb-2">
+                                {{ form.field_width }}
+                                <label class="form-check-label" for="{{ form.field_width.id_for_label }}">{{ form.field_width.label }} <span class="text-muted small">(мм, число)</span></label>
+                            </div>
+                            <div class="form-check text-muted">
+                                <input class="form-check-input" type="checkbox" checked disabled>
+                                <label class="form-check-label">Цена за сутки <span class="small">(обязательно)</span></label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="d-flex gap-2">
+                        <button type="submit" class="btn btn-success">Сохранить</button>
+                        <button type="button" onclick="history.back()" class="btn btn-secondary">Назад</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

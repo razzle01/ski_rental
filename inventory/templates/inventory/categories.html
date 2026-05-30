@@ -11,6 +11,12 @@
     </div>
 </div>
 
+{% if messages %}
+    {% for message in messages %}
+        <div class="alert alert-{{ message.tags|default:'info' }}">{{ message }}</div>
+    {% endfor %}
+{% endif %}
+
 <div class="row g-2">
     {% for k in kinds %}
     <div class="col-6 col-sm-4 col-md-3">
@@ -30,7 +36,7 @@
                     </div>
                 </div>
             </a>
-            <a href="{% url 'inventory_category_cover' k.code %}" class="category-change-photo">Сменить фото</a>
+            <a href="{% url 'inventory_category_edit' k.code %}" class="category-change-photo">Редактировать</a>
         </div>
     </div>
     {% endfor %}

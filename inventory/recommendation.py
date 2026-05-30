@@ -91,9 +91,16 @@ def _weight_adj(weight_kg):
     return 0
 
 
+def _item_length(item):
+    """Return length in cm: use integer field first, fall back to parsing size string."""
+    if item.length is not None:
+        return item.length
+    return _parse_cm(item.size)
+
+
 def _by_length(items, min_len, max_len):
     return [item for item in items
-            if (l := _parse_cm(item.size)) is not None and min_len <= l <= max_len]
+            if (l := _item_length(item)) is not None and min_len <= l <= max_len]
 
 
 def _filter_by_style_width(items, style, style_map):
@@ -179,7 +186,7 @@ def recommend_poles(height_cm, poles):
     target = height_cm * 0.68
     result = []
     for item in poles:
-        length = _parse_cm(item.size)
+        length = _item_length(item)
         if length is not None and abs(length - target) <= 10:
             result.append(item)
     return result
@@ -188,12 +195,13 @@ def recommend_poles(height_cm, poles):
 def _item_detail(item):
     if item is None:
         return None
+    size_display = str(item.length) if item.length is not None else item.size
     return {
         'id': item.id,
         'kind': item.kind,
         'brand': item.brand,
         'model': item.model,
-        'size': item.size,
+        'size': size_display,
         'price_day': str(item.price_day),
         'image_url': item.image.url if item.image else '',
     }

@@ -55,19 +55,7 @@
                     <td>{{ item.model }}</td>
                 </tr>
                 {% endif %}
-                {% if not cat_config %}
-                <tr>
-                    <th>{% if item.kind == 'ski' or item.kind == 'snowboard' %}Длина{% else %}Размер{% endif %}</th>
-                    <td>{{ item.size|default:"—" }}</td>
-                </tr>
-                {% if item.kind == 'ski' or item.kind == 'snowboard' %}
-                <tr>
-                    <th>Ширина</th>
-                    <td>{{ item.width|default:"—" }}</td>
-                </tr>
-                {% endif %}
-                {% else %}
-                {% if cat_config.size %}
+                {% if not cat_config or cat_config.size %}
                 <tr>
                     <th>Размер</th>
                     <td>{{ item.size|default:"—" }}</td>
@@ -84,7 +72,6 @@
                     <th>Ширина</th>
                     <td>{{ item.width|default:"—" }}</td>
                 </tr>
-                {% endif %}
                 {% endif %}
 
                 <tr>
